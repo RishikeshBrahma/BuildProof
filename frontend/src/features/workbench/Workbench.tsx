@@ -8,7 +8,7 @@ import { LiveBriefPanel, LiveEvidencePanel, LiveTracePanel } from './LiveResult'
 import { SavedBriefs, useBriefLibrary } from './SavedBriefs'
 import { createResearchBrief, ResearchApiError } from './api'
 import type { ResearchResponse } from './apiTypes'
-import type { DecisionInput, DemoBrief } from './types'
+import type { DecisionInput, DemoBrief, WorkbenchMode } from './types'
 
 const emptyDraft: DecisionInput = { question: '', constraints: {} }
 type View =
@@ -17,7 +17,7 @@ type View =
   | { step: 'live'; input: DecisionInput; response: ResearchResponse }
 type RequestState = { status: 'idle' } | { status: 'submitting' } | { status: 'failed'; error: ResearchApiError }
 
-export function Workbench() {
+export function Workbench({ onModeChange }: { onModeChange: (mode: WorkbenchMode) => void }) {
   const [draft, setDraft] = useState(emptyDraft)
   const [view, setView] = useState<View>({ step: 'edit' })
   const [requestState, setRequestState] = useState<RequestState>({ status: 'idle' })
@@ -39,6 +39,7 @@ export function Workbench() {
     requestSequence.current += 1
     library.clearMessages()
     setRequestState({ status: 'idle' })
+    onModeChange('demo')
     setView({ step: 'demo', brief: example })
   }
 
@@ -46,6 +47,7 @@ export function Workbench() {
     requestSequence.current += 1
     library.clearMessages()
     setRequestState({ status: 'idle' })
+    onModeChange('intake')
     setView({ step: 'edit' })
   }
 
@@ -67,6 +69,7 @@ export function Workbench() {
       })
       if (requestSequence.current !== requestId) return
       setRequestState({ status: 'idle' })
+      onModeChange('live')
       setView({ step: 'live', input, response })
     } catch (error) {
       if (requestSequence.current !== requestId) return

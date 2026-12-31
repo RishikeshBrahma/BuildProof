@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react'
 import { Badge } from '../ui/Badge'
 import { Icon } from '../ui/Icon'
+import type { WorkbenchMode } from '../../features/workbench/types'
 
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({ children, mode }: { children: ReactNode; mode: WorkbenchMode }) {
   return (
     <>
       <a className="skip-link" href="#main-content">Skip to main content</a>
@@ -44,7 +45,12 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="workspace">
           <header className="topbar">
             <div className="breadcrumb"><span>Workspace</span><Icon name="chevron" /><span>Research workbench</span></div>
-            <div className="topbar__status"><Badge tone="amber">Local demo</Badge><span className="guest-label">Guest workspace</span></div>
+            <div className="topbar__status">
+              <Badge tone={mode === 'demo' ? 'amber' : 'cyan'}>
+                {mode === 'live' ? 'Live research' : mode === 'demo' ? 'Local demo' : 'Ready'}
+              </Badge>
+              <span className="guest-label">Guest workspace</span>
+            </div>
           </header>
           <main id="main-content" tabIndex={-1}>{children}</main>
         </div>

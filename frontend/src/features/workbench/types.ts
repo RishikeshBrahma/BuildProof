@@ -1,3 +1,5 @@
+export type WorkbenchMode = 'intake' | 'demo' | 'live'
+
 export type Constraints = {
   data_description?: string
   hardware?: string

@@ -8,7 +8,7 @@ Read `README.md` and the relevant files under `docs/` before implementing. The c
 
 - BuildProof helps student AI teams make one constrained technical approach decision at a time.
 - Keep the first vertical focused on student AI prototypes and constraints: goal, data, hardware, budget, and deadline.
-- Do not add login, account profiles, a user database, team workspaces, or broad document crawling to the MVP.
+- Keep guest demos and browser-local demo saves usable without an account. Optional Supabase email/password Auth and explicit user-owned cloud findings are in scope; do not add team workspaces, public profiles, or broad document crawling.
 - Do not make unsupported research claims. Show source identity, date/type when available, disagreement, and missing evidence.
 - Do not treat Wikipedia as decisive evidence.
 
@@ -30,5 +30,5 @@ Follow `docs/sdlc-plan.md` in order. The UI can use clearly labeled local demo f
 - Preserve existing files and inspect the repo before changing its stack.
 - Keep the interface responsive, keyboard accessible, and lightweight.
 - Prefer installed dependencies. Do not add a package or service without a concrete need.
-- Do not introduce a database or auth as a convenience.
+- Keep auth and database access limited to the documented Supabase cloud-history feature; do not add other auth or data stores as a convenience.
 - Do not add or run tests unless the user asks for testing/verification. Follow the planned QA gate when explicitly authorized.

@@ -49,7 +49,7 @@ This project moves through discovery, design, implementation, verification, and 
 
 ## Scope controls
 
-- Keep auth/database deferred unless cross-device or team history becomes a required judging feature.
+- Keep account storage limited to explicit user-owned research history. Team workspaces and collaborative history remain deferred.
 - Keep source count and tool calls bounded.
 - Do not add provider integrations just to increase the number of APIs.
 - Do not move to live provider calls before route validation.

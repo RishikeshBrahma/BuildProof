@@ -2,6 +2,7 @@ export type WorkbenchMode = 'intake' | 'demo' | 'live'
 
 export type Constraints = {
   data_description?: string
+  data_size?: string
   hardware?: string
   budget?: string
   deadline?: string

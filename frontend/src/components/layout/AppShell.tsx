@@ -2,11 +2,16 @@ import type { ReactNode } from 'react'
 import { Badge } from '../ui/Badge'
 import { Icon } from '../ui/Icon'
 import type { WorkbenchMode } from '../../features/workbench/types'
+import { useAccount } from '../../features/account/AccountContext'
 
-export function AppShell({ children, mode }: { children: ReactNode; mode: WorkbenchMode }) {
+export function AppShell({ children, mode, signingIn }: { children: ReactNode; mode: WorkbenchMode; signingIn: boolean }) {
+  const account = useAccount()
   return (
     <>
-      <a className="skip-link" href="#main-content">Skip to main content</a>
+      <a className="skip-link" href="#main-content" onClick={event => {
+        event.preventDefault()
+        document.getElementById('main-content')?.focus()
+      }}>Skip to main content</a>
       <div className="app-shell">
         <aside className="sidebar" aria-label="Workspace sidebar">
           <a className="brand" href="#workbench" aria-label="BuildProof workbench">
@@ -16,20 +21,27 @@ export function AppShell({ children, mode }: { children: ReactNode; mode: Workbe
 
           <nav className="workspace-nav" aria-label="Workspace">
             <p className="nav-label">Workspace</p>
-            <a className="nav-link nav-link--current" href="#workbench" aria-current="page">
-              <Icon name="grid" /><span>Workbench</span><span className="nav-link__dot" />
+            <a className={signingIn ? 'nav-link' : 'nav-link nav-link--current'} href="#workbench" aria-current={signingIn ? undefined : 'page'}>
+              <Icon name="grid" /><span>Workbench</span>{!signingIn && <span className="nav-link__dot" />}
             </a>
             <a className="nav-link" href="#saved-briefs">
               <Icon name="bookmark" /><span>Saved briefs</span>
             </a>
+            <a className="nav-link" href="#my-findings">
+              <Icon name="file" /><span>My Findings</span>
+            </a>
+            {account.status !== 'signed-in' && <a className={signingIn ? 'nav-link nav-link--current' : 'nav-link'}
+              href="#sign-in" aria-current={signingIn ? 'page' : undefined}>
+              <Icon name="check" /><span>Sign in</span>
+            </a>}
           </nav>
 
-          <nav className="section-nav" aria-label="On this page">
+          {!signingIn && <nav className="section-nav" aria-label="On this page">
             <p className="nav-label">On this page</p>
             <a className="nav-link" href="#decision-context"><Icon name="compass" /><span>Decision context</span></a>
             <a className="nav-link" href="#evidence"><Icon name="layers" /><span>Evidence space</span></a>
             <a className="nav-link" href="#decision-brief"><Icon name="file" /><span>Decision brief</span></a>
-          </nav>
+          </nav>}
 
           <div className="sidebar__bottom">
             <div className="sidebar-note">
@@ -37,19 +49,19 @@ export function AppShell({ children, mode }: { children: ReactNode; mode: Workbe
               <p>Big ideas.<br /><strong>Real-world constraints.</strong></p>
               <span>A clearer next step for your student AI project.</span>
             </div>
-            <a className="nav-link guide-link" href="#how-it-works"><Icon name="info" /><span>How it works</span><Icon name="arrowUp" /></a>
+            {!signingIn && <a className="nav-link guide-link" href="#how-it-works"><Icon name="info" /><span>How it works</span><Icon name="arrowUp" /></a>}
             <div className="sidebar__footer"><span>BuildProof</span><span className="mono">UI / 0.1</span></div>
           </div>
         </aside>
 
         <div className="workspace">
           <header className="topbar">
-            <div className="breadcrumb"><span>Workspace</span><Icon name="chevron" /><span>Research workbench</span></div>
+            <div className="breadcrumb"><span>Workspace</span><Icon name="chevron" /><span>{signingIn ? 'Account' : 'Research workbench'}</span></div>
             <div className="topbar__status">
-              <Badge tone={mode === 'demo' ? 'amber' : 'cyan'}>
+              {!signingIn && <Badge tone={mode === 'demo' ? 'amber' : 'cyan'}>
                 {mode === 'live' ? 'Live research' : mode === 'demo' ? 'Local demo' : 'Ready'}
-              </Badge>
-              <span className="guest-label">Guest workspace</span>
+              </Badge>}
+              <span className="guest-label">{account.status === 'signed-in' ? 'Signed-in workspace' : 'Guest workspace'}</span>
             </div>
           </header>
           <main id="main-content" tabIndex={-1}>{children}</main>

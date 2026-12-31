@@ -1,13 +1,18 @@
 import { Badge } from '../../components/ui/Badge'
 import { Icon } from '../../components/ui/Icon'
 import { Panel } from '../../components/ui/Panel'
+import type { AccountStatus } from '../account/AccountContext'
 import type { ResearchClaim, ResearchResponse } from './apiTypes'
 
 type LiveResultProps = { response: ResearchResponse }
+export type CloudSaveState = 'idle' | 'saving' | 'saved' | 'error'
 
-export function LiveBriefPanel({ response, selectedClaimIndex, onSelectClaim }: LiveResultProps & {
+export function LiveBriefPanel({ response, selectedClaimIndex, onSelectClaim, accountStatus, cloudSaveState, onSaveToMyFindings }: LiveResultProps & {
   selectedClaimIndex: number | null
   onSelectClaim: (index: number) => void
+  accountStatus: AccountStatus
+  cloudSaveState: CloudSaveState
+  onSaveToMyFindings: () => void
 }) {
   const checkStatus = response.trace.find(item => item.stage === 'evidence_check')?.status
   const evidenceState = checkStatus === 'conflicting'
@@ -64,6 +69,27 @@ export function LiveBriefPanel({ response, selectedClaimIndex, onSelectClaim }: 
         <ol>{response.first_experiment.steps.map((step, index) => <li key={`${index}-${step}`}>{step}</li>)}</ol>
         <p><strong>Expected signal</strong> · {response.first_experiment.expected_signal}</p>
       </section>
+      <div className="cloud-save-area">
+        <button type="button" className="button button--primary"
+          disabled={accountStatus === 'missing-config' || accountStatus === 'invalid-config' || accountStatus === 'loading' || cloudSaveState === 'saving' || cloudSaveState === 'saved'}
+          onClick={onSaveToMyFindings}>
+          <Icon name="bookmark" />
+          {cloudSaveState === 'saving' ? 'Saving…' : cloudSaveState === 'saved' ? 'Saved to My Findings' : 'Save to My Findings'}
+        </button>
+        {accountStatus === 'missing-config' || accountStatus === 'invalid-config'
+          ? <p className="panel-caption">Account storage not configured. Add the Supabase values in <a href="#my-findings">My Findings</a>.</p>
+          : accountStatus === 'loading'
+            ? <p role="status" className="panel-caption">Restoring your account session…</p>
+            : accountStatus === 'signed-out'
+              ? <p className="panel-caption">Sign in first to save this completed research brief to your account.</p>
+              : cloudSaveState === 'saved'
+                ? <p role="status" className="account-status">This API response is saved in My Findings.</p>
+                : cloudSaveState === 'saving'
+                  ? <p role="status" className="account-status">Saving this result, evidence, and trace…</p>
+                  : cloudSaveState === 'error'
+                    ? <p role="alert" className="inline-error">Could not save this finding. Check the cloud table setup and try again.</p>
+                    : <p className="panel-caption">Only this result and its displayed evidence, constraints, and trace are stored after you choose to save.</p>}
+      </div>
     </Panel>
   )
 }

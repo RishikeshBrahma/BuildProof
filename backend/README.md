@@ -32,6 +32,6 @@ The [free-plan guide](https://freemodel.in/docs/free-plan) requires a one-time T
 
 HTTP 401/403 become a safe access error, 402/429 a quota/rate-limit error, and 408/504 or SDK timeouts a timeout error. Other failures and incomplete/invalid JSON responses are sanitized. These use the existing API error codes; the frontend contract is unchanged. A failed request has no successful run trace under that contract.
 
-`Settings` loads server-side variables from the process environment or the root `.env`. Credential fields use Pydantic `SecretStr`. Vite's default local frontend origin on port 5173 is allowed for `localhost` and `127.0.0.1`. No auth, user database, or server persistence is included. App startup performs no provider or model calls.
+`Settings` loads server-side variables from the process environment or the root `.env`. Credential fields use Pydantic `SecretStr`. Vite's local frontend origins on ports 5173 and 5174 are allowed for `localhost` and `127.0.0.1`. Account and history requests go directly from the browser to Supabase. App startup performs no provider or model calls.
 
 The hosted Produck router is not used by the current research runtime. Before adding it as a replacement or additional provider, complete `../docs/route-validation.md` with its verified MCP endpoint/transport, tool names and schemas, authentication requirements, billing basis, limits, and provider coverage.

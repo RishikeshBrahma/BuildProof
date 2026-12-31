@@ -1,6 +1,6 @@
-# BuildProof local demo
+# BuildProof frontend
 
-React + TypeScript + Vite, with plain CSS and no UI, animation, or routing library.
+React, TypeScript, and Vite. The workbench uses plain CSS and the existing animation libraries, with hash navigation for the account page.
 
 ## Run locally
 
@@ -13,13 +13,28 @@ npm run dev
 
 Open the localhost URL printed by Vite. `npm run build` runs TypeScript compilation checks and creates the static app in `dist/`; `npm run preview` serves that build locally. The project-local npm cache is ignored by Git.
 
+For live research, start FastAPI using the [backend instructions](../backend/README.md). Set `VITE_API_BASE_URL=http://127.0.0.1:8000` in `frontend/.env.local` and restart Vite after changes. FastAPI allows the local Vite origins on ports 5173 and 5174. Use `npm run dev -- --port 5174` to keep this origin if port 5173 is in use.
+
 ## Current scope
 
-Enter one decision question and any known constraints. **Preview decision** checks the question and shows a short, skippable walkthrough before displaying the intake summary. Blank optional fields stay unspecified. The question limit is 600 characters and each context field accepts up to 240. The draft lives in React state and disappears on reload.
+Enter one decision question and any known constraints. **Run live research** submits the question to FastAPI and displays the returned brief, evidence, and trace. Blank optional fields stay unspecified. The question limit is 600 characters and each context field accepts up to 240. The draft lives in React state and disappears on reload.
 
 **Load demo brief** opens a separate prewritten example about PDF search or campus request routing. The PDF question comes from [the product brief](../docs/product-brief.md). Each example includes a comparison, hypothetical evidence, uncertainty, a proposed experiment and a local trace. Switching back to the form preserves your inputs. No question is sent to a service or used to generate a recommendation.
 
-**Save brief** stores a snapshot of the selected demo and its save time under `buildproof.savedBriefs.v1` in this origin’s browser storage. The saved list supports opening a copy and confirming deletion. Invalid entries are skipped, and storage errors leave the demo usable. The form draft is never included in a saved example.
+**Save brief** stores a snapshot of the selected demo and its save time under `buildproof.savedBriefs.v1` in this origin’s browser storage. The saved list supports opening a copy and confirming deletion. Invalid entries are skipped, and storage errors leave the demo usable. The form draft is never included in a saved example. This local demo flow remains usable without an account.
+
+## Supabase account storage
+
+Email/password account access and **My Findings** are optional. To configure them:
+
+1. Create or choose a Supabase project. In the project settings, copy its Project URL and a publishable API key.
+2. Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` to `frontend/.env.local`. Use the publishable key only; never use a service-role or secret key in the frontend. The root `.gitignore` ignores this local file.
+3. Open the Supabase SQL Editor and run [`../supabase/setup_research_runs.sql`](../supabase/setup_research_runs.sql) once. It creates the `research_runs` table, grants only the operations the UI needs, and enables owner-scoped row-level security. This repository does not apply the SQL to a hosted project.
+4. In Supabase Auth URL Configuration, allow the exact frontend URL used for email confirmation, such as `http://127.0.0.1:5174/`. Restart Vite and open **Sign in** from the navigation or **My Findings**. If your project requires email confirmation, follow the confirmation link before signing in.
+
+Saving to My Findings is explicit and available for completed live API responses. Each saved row contains the submitted question and constraints plus the displayed response, evidence, and trace. The browser Supabase client uses the publishable key and the signed-in user's session. RLS restricts reads and writes to rows owned by that user. Missing frontend settings disable account access. If the table is unavailable, sign-in can still work while My Findings reports a storage error. Guest demos and browser-local demo saves work independently.
+
+The Supabase CLI was not available in this checkout, so the SQL file is a manual setup script rather than a CLI-generated migration.
 
 The proposed research API is described in [the system design](../docs/system-design.md). Real evidence and provider traces still require a validated backend connection.
 

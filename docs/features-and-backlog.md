@@ -46,7 +46,7 @@
 - More decision types beyond student AI prototypes.
 - Export to Markdown/PDF.
 - Compare or refresh saved briefs.
-- Cross-device history, accounts, and team workspaces.
+- Team workspaces and collaborative history.
 - PDF upload and long-document ingestion.
 - Scheduled research updates.
 - More providers and custom provider credentials.

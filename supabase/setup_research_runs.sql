@@ -1,0 +1,7 @@
+-- Retired bootstrap file kept for existing local links and bookmarks.
+-- Do not run this file. The repository-managed definition is:
+--   supabase/migrations/20261231181428_create_research_runs.sql
+--
+-- A compatible table created by the previous version of this file is preserved
+-- by the migration. Use the migration through the Supabase GitHub integration
+-- or apply it to a local Supabase stack with the commands in supabase/README.md.

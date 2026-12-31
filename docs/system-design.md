@@ -11,7 +11,7 @@
 3. The backend calls the official Exa and OpenAlex APIs directly with server-side provider credentials. The hosted Produck MCP router remains a separate, unverified integration and is not used by the current runtime.
 4. Exa and OpenAlex are the active research providers. Wikipedia remains an optional background source and is not called by the current pipeline.
 5. RAG grounds each claim in source passages and metadata. Source results may be abstracts/snippets rather than full documents; label the material actually returned.
-6. The MVP has no user accounts or database. Research runs are ephemeral on the server; saved briefs live in browser `localStorage`.
+6. Guest use remains available. Optional Supabase Auth and a single RLS-protected `research_runs` table store only live findings the signed-in user explicitly saves. Demo saves remain in browser `localStorage`; research runs remain ephemeral unless explicitly saved.
 7. Build the UI as a Vite static app for Vercel. The research backend is a separate FastAPI service unless Vercel runtime and execution limits are explicitly validated later.
 8. Use FreeModel only for one bounded synthesis request over retrieved evidence, through the official OpenAI Python SDK at `https://freemodel.in/v1`. `FREEMODEL_IN_API_KEY` stays server-side; `FREEMODEL_MODEL` defaults to the verified free-plan ID `glm-5.3-flash`.
 
@@ -60,13 +60,23 @@ For direct research-provider errors, return a safe error or a partial-evidence r
 - Owns question/context entry, progress presentation, brief rendering, source inspection, and local saving.
 - Calls one same-origin or configured backend endpoint.
 - Contains no Produck key, model key, or provider credential.
+- Uses the Supabase publishable key in the browser only for Auth and explicitly saved findings; row ownership is enforced by Postgres RLS and restricted column grants. No service-role key is used by the frontend.
 
 ### Backend
 
 - Python + FastAPI + Pydantic.
 - Owns agent orchestration, direct Exa/OpenAlex requests, FreeModel calls, normalization, retrieval, evidence verification, and request limits.
 - Reads secrets from server environment only.
-- Does not persist user profiles or research reports in the MVP.
+- Does not persist research reports by default; a signed-in user may explicitly save the returned response through the separate Supabase client flow.
+
+### Optional Supabase account storage
+
+- Supabase Auth provides email/password sign-up, sign-in, sign-out, and session restoration.
+- `public.research_runs` stores the submitted question, its constraints, and the displayed API result including evidence and trace. The browser never writes provider keys or raw provider credentials.
+- A save is initiated only by the user from a completed live result. Demo briefs continue to use their existing browser-local save flow.
+- The client filters by the current user, and RLS independently scopes select/insert/update/delete to `(select auth.uid()) = user_id`. Inserts set `user_id` explicitly; updates have a matching `WITH CHECK`, and column grants exclude `user_id` from updates.
+- If the frontend Supabase URL or publishable key is absent, account storage is clearly reported as unconfigured and guest/local demo use continues.
+- See [`../supabase/setup_research_runs.sql`](../supabase/setup_research_runs.sql) and the [frontend setup guide](../frontend/README.md#supabase-account-storage). The SQL is a manual setup script because the Supabase CLI was unavailable; it has not been applied to a hosted project.
 
 ### Proposed API contract
 
@@ -137,13 +147,14 @@ The free model selection is verified against [FreeModel's catalogue](https://fre
 - Empty or conflicting evidence: show “limited” or “mixed” evidence, with relevant sources.
 - Oversized input: validate and ask for a shorter question/context.
 - Do not log API keys or full sensitive user input. The MVP should send only the minimum query/context needed to the chosen research providers.
-- Use browser `localStorage` only for user-requested saved briefs. Provide a clear local delete action.
+- Use browser `localStorage` for user-requested demo saves and provide a clear local delete action. Live findings are sent to Supabase only after an explicit save action and remain subject to RLS.
 
 ## 7. Deployment boundary
 
 - Deploy the Vite frontend as a static Vercel project.
 - Keep the FastAPI service and its Exa, OpenAlex, and FreeModel credentials server-side. `PRODUCK_API_KEY` remains separate and unused by the current backend. Choose a backend host after checking long-running request limits and CORS needs.
 - `VITE_API_BASE_URL` is a public URL, not a secret.
+- `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` are public browser configuration. Use the publishable key with the documented RLS setup; never ship a Supabase secret/service-role key.
 - Revisit a single-origin Vercel deployment only after proving its runtime can support provider and model request durations.
 
 ## 8. Remaining decisions

@@ -6,17 +6,16 @@ import { demoBriefs, demoTrace } from './fixtures'
 import type { DemoBrief } from './types'
 
 type PickerProps = {
-  primary: boolean
   disabled: boolean
   onOpen: (brief: DemoBrief) => void
 }
 
-export function DemoPicker({ primary, disabled, onOpen }: PickerProps) {
+export function DemoPicker({ disabled, onOpen }: PickerProps) {
   const [choice, setChoice] = useState(demoBriefs[0])
 
   return (
-    <Panel id="decision-brief" title="Explore a sample brief" eyebrow="03 / The decision brief"
-      accessory={<Badge tone="amber">Demo data</Badge>} className="brief-panel">
+    <Panel id="demo-examples" title="Explore a sample brief" eyebrow="Prewritten examples"
+      accessory={<Badge tone="amber">Demo data</Badge>} className="demo-picker">
       <div className="brief-empty">
         <span className="empty-icon"><Icon name="target" /></span>
         <h3>See how a decision<br />comes together.</h3>
@@ -31,7 +30,7 @@ export function DemoPicker({ primary, disabled, onOpen }: PickerProps) {
           </label>
         ))}
       </fieldset>
-      <button type="button" className={primary ? 'button button--primary' : 'button button--secondary'}
+      <button type="button" className="button button--secondary"
         disabled={disabled} onClick={() => onOpen(choice)} aria-describedby="sample-note">
         Load demo brief<Icon name="arrow" />
       </button>

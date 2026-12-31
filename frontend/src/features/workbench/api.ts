@@ -8,6 +8,8 @@ import type {
 export type ResearchApiErrorKind =
   | 'timeout'
   | 'network'
+  | 'cors'
+  | 'configuration'
   | 'invalid_response'
   | 'provider_not_configured'
   | 'provider_error'
@@ -20,27 +22,31 @@ export class ResearchApiError extends Error {
   }
 }
 
-const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL?.trim() || 'http://localhost:8000').replace(/\/+$/, '')
+const apiBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim() || 'http://127.0.0.1:8000'
 const requestTimeoutMs = 60_000
 
 export async function createResearchBrief(request: ResearchRequest): Promise<ResearchResponse> {
+  const base = parseApiBaseUrl(apiBaseUrl)
+  if (!base) {
+    throw new ResearchApiError('configuration', 'Set VITE_API_BASE_URL to the BuildProof API origin in frontend/.env.local, then restart Vite.')
+  }
   const controller = new AbortController()
   const timeout = window.setTimeout(() => controller.abort(), requestTimeoutMs)
 
   try {
     let response: Response
     try {
-      response = await fetch(`${apiBaseUrl}/api/v1/research`, {
+      response = await fetch(new URL('/api/v1/research', base), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(request),
         signal: controller.signal,
       })
-    } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') {
+    } catch {
+      if (controller.signal.aborted) {
         throw new ResearchApiError('timeout', 'The BuildProof API request timed out. Try again when the API is available.')
       }
-      throw new ResearchApiError('network', 'Could not reach the BuildProof API. Check its address and availability.')
+      throw await diagnoseConnection(base)
     }
 
     let payload: unknown
@@ -53,10 +59,7 @@ export async function createResearchBrief(request: ResearchRequest): Promise<Res
       if (response.ok) {
         throw new ResearchApiError('invalid_response', 'The BuildProof API returned an unreadable response. No demo brief was substituted.')
       }
-      if (response.status === 422) {
-        throw new ResearchApiError('request_rejected', 'The BuildProof API rejected the request. Review the question and constraints.')
-      }
-      throw new ResearchApiError('provider_error', 'The BuildProof API returned an error. No demo brief was substituted.')
+      throw errorFromResponse(null, response.status)
     }
 
     if (!response.ok) throw errorFromResponse(payload, response.status)
@@ -69,26 +72,64 @@ export async function createResearchBrief(request: ResearchRequest): Promise<Res
   }
 }
 
+function parseApiBaseUrl(value: string) {
+  try {
+    const url = new URL(value)
+    if (['http:', 'https:'].includes(url.protocol) && !url.username && !url.password &&
+      url.pathname === '/' && !url.search && !url.hash) return url
+  } catch {
+    // Invalid user configuration is reported at submission.
+  }
+  return null
+}
+
+async function diagnoseConnection(base: URL) {
+  // A rejected fetch cannot distinguish a browser policy failure from a network failure.
+  // Probe the public health URL only. Never retry the research POST.
+  const signal = AbortSignal.timeout(3_000)
+  const health = new URL('/health', base)
+  try {
+    const response = await fetch(health, { signal, cache: 'no-store' })
+    if (response.ok) {
+      return new ResearchApiError('network', `The API health check passed at ${base.origin}, but the research POST returned no readable response. Check CORS for ${window.location.origin} (POST and Content-Type) and the FastAPI logs.`)
+    }
+    return new ResearchApiError('network', `The health check at ${base.origin} returned HTTP ${response.status}. Check that VITE_API_BASE_URL points to BuildProof’s FastAPI server.`)
+  } catch {
+    if (!signal.aborted && base.origin !== window.location.origin) {
+      try {
+        await fetch(health, { mode: 'no-cors', signal, cache: 'no-store' })
+        return new ResearchApiError('cors', `The API host answered but the browser could not read its response. Check that FastAPI allows ${window.location.origin} in CORS and restart it if you change CORS settings.`)
+      } catch {
+        // An opaque response is only a diagnostic when the host can be reached.
+      }
+    }
+  }
+  return new ResearchApiError('network', `The browser could not reach the BuildProof API at ${base.origin}. Start FastAPI and check VITE_API_BASE_URL. If /health opens directly, check CORS for ${window.location.origin}.`)
+}
+
 function errorFromResponse(payload: unknown, status: number) {
   if (isProviderNotConfigured(payload)) {
     return new ResearchApiError(
       'provider_not_configured',
-      'Live research is unavailable because no research provider is configured. No demo brief was substituted.',
+      `Live research is unavailable (HTTP ${status}). ${payload.detail}`,
     )
   }
   if (isProviderFailure(payload)) {
     if (payload.code === 'provider_timeout') {
-      return new ResearchApiError('timeout', 'The research provider timed out. No demo brief was substituted.')
+      return new ResearchApiError('timeout', `The research provider timed out (HTTP ${status}).`)
     }
     if (payload.code === 'invalid_provider_response') {
-      return new ResearchApiError('invalid_response', 'The research provider returned an invalid response. No demo brief was substituted.')
+      return new ResearchApiError('invalid_response', `The research provider returned an invalid response (HTTP ${status}).`)
     }
-    return new ResearchApiError('provider_error', `${payload.message} No demo brief was substituted.`)
+    return new ResearchApiError('provider_error', `${payload.message} (HTTP ${status})`)
   }
   if (status === 422) {
-    return new ResearchApiError('request_rejected', 'The BuildProof API rejected the request. Review the question and constraints.')
+    return new ResearchApiError('request_rejected', 'The BuildProof API rejected the request (HTTP 422). Review the question and constraints.')
   }
-  return new ResearchApiError('provider_error', 'The BuildProof API could not complete live research. No demo brief was substituted.')
+  if (status === 404 || status === 405) {
+    return new ResearchApiError('configuration', `POST /api/v1/research returned HTTP ${status}. Check that VITE_API_BASE_URL points to the BuildProof FastAPI server.`)
+  }
+  return new ResearchApiError('provider_error', `The BuildProof API could not complete live research (HTTP ${status}).`)
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -103,7 +144,7 @@ function isTextArray(value: unknown): value is string[] {
   return Array.isArray(value) && value.every(isText)
 }
 
-function isResearchResponse(value: unknown): value is ResearchResponse {
+export function isResearchResponse(value: unknown): value is ResearchResponse {
   if (!isRecord(value) || !isText(value.brief_id) || !isText(value.decision_summary)) return false
   const recommendation = value.recommended_option
   if (!isRecord(recommendation) || !isText(recommendation.name) || !isText(recommendation.reason)) return false

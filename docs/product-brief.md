@@ -33,7 +33,7 @@ Expected output: one best-fit option, up to two alternatives, supporting and cha
 - Research using provider APIs discovered through Produck.
 - Evidence cards with source links and available metadata.
 - A small validation experiment tied to the user's constraints.
-- Guest use and local saving of briefs.
+- Guest use, browser-local demo saves, account sign-up/sign-in, and explicit user-owned cloud saves for completed live briefs.
 
 ## Out of scope for MVP
 
@@ -41,7 +41,7 @@ Expected output: one best-fit option, up to two alternatives, supporting and cha
 - Medical, legal, financial, or other high-stakes recommendations.
 - Automatically crawling arbitrary websites or bypassing access controls.
 - Full-text access guarantees for academic papers.
-- User accounts, team collaboration, cloud-synced history, or a database.
+- Team workspaces, collaborative sharing, and public profiles.
 - Automatic deployment, code edits, or service purchases.
 
 ## Product success signals

@@ -83,8 +83,8 @@ export function SavedBriefs({ entries, message, error, onOpen, onRemove }: Props
                   </div>
                   <div className="saved-actions">
                     <button type="button" className="button button--secondary"
-                      aria-label={`Open ${brief.title}`}
-                      onClick={() => { setConfirmId(null); onOpen(brief) }}>Open</button>
+                      aria-label={`Load demo brief: ${brief.title}`}
+                      onClick={() => { setConfirmId(null); onOpen(brief) }}>Load demo brief</button>
                     <button type="button" className="text-action delete-action"
                       aria-label={`${confirming ? 'Confirm delete' : 'Delete'} ${brief.title}`}
                       onClick={() => remove(brief.brief_id)}>

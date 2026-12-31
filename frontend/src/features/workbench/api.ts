@@ -46,7 +46,10 @@ export async function createResearchBrief(request: ResearchRequest): Promise<Res
     let payload: unknown
     try {
       payload = await response.json()
-    } catch {
+    } catch (error) {
+      if (controller.signal.aborted || (error instanceof DOMException && error.name === 'AbortError')) {
+        throw new ResearchApiError('timeout', 'The BuildProof API request timed out. Try again when the API is available.')
+      }
       if (response.ok) {
         throw new ResearchApiError('invalid_response', 'The BuildProof API returned an unreadable response. No demo brief was substituted.')
       }

@@ -69,7 +69,7 @@ export function LiveEvidencePanel({ response }: LiveResultProps) {
       {response.sources.length === 0
         ? <p className="panel-caption">The API returned no source records. No sources have been added to this view.</p>
         : <>
-            <p className="panel-caption">Source identity and metadata below come from the API response.</p>
+            <p className="panel-caption">Source identity and metadata below come from the API response. Passage text may be a web highlight or abstract; it does not imply full-text access.</p>
             {response.sources.map(source => (
               <details className="evidence-card" id={sourceAnchor(source.id)} key={source.id}>
                 <summary>
@@ -99,7 +99,7 @@ export function LiveTracePanel({ response }: LiveResultProps) {
       {response.trace.length === 0
         ? <p className="panel-caption">The API returned no trace entries.</p>
         : <details className="run-trace" open>
-            <summary>Open trace details</summary>
+            <summary>Trace details</summary>
             <ol>
               {response.trace.map((item, index) => (
                 <li key={`${index}-${item.stage}`}>

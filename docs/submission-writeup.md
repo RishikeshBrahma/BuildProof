@@ -16,7 +16,7 @@ The frontend sends one decision and its optional constraints to `POST /api/v1/re
 
 BuildProof uses React, TypeScript, Vite, FastAPI, and Pydantic. Exa and OpenAlex are called directly with server-side credentials. FreeModel provides synthesis. The browser keeps saved demo briefs in local storage. Research runs are ephemeral. The hosted Produck router is not integrated into the backend.
 
-The local Produck Codex plugin supports workflow and connected-app tool discovery. It was used to search for reusable development and submission workflows and to inspect available app tools. No matching workflow or searchable workflow service was found. App-tool discovery exposed DeepSeek web search and page fetch tools during frontend verification, and no TAVILY tools. Workflow nomination was rejected with HTTP 422 for sensitive content. No workflow was saved or checked. The local plugin did not handle BuildProof research requests.
+The local Produck Codex plugin supports workflow and connected-app tool discovery. It was used to search for reusable development and submission workflows and to inspect available app tools. No matching workflow or searchable workflow service was found. App-tool discovery exposed `DEEPSEEK_SEARCH_WEB` and `DEEPSEEK_FETCH_WEBPAGE` during frontend verification, and no TAVILY tools. Those discovered tools were not used. Workflow nomination was rejected with HTTP 422 for sensitive content. No workflow was saved or checked. The local plugin did not handle BuildProof research requests.
 
 ## Run locally
 
@@ -35,7 +35,7 @@ Set-Location frontend
 npm run dev
 ```
 
-Open the localhost address printed by Vite. The API health endpoint is `http://127.0.0.1:8000/health`.
+For a fresh frontend checkout, run `npm ci` in `frontend` before starting Vite. Open the localhost address printed by Vite. The API health endpoint is `http://127.0.0.1:8000/health`.
 
 ## Limitations
 

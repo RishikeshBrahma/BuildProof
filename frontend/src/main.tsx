@@ -7,6 +7,7 @@ import './styles/global.css'
 import './styles/shell.css'
 import './styles/workbench.css'
 import './styles/decision.css'
+import './styles/atelier.css'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

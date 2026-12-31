@@ -5,6 +5,7 @@ import { BriefPanel, DemoPicker, ExperimentPanel } from './BriefPanel'
 import { DecisionForm, DecisionSummary } from './DecisionContext'
 import { EvidencePanel } from './EvidencePanel'
 import { LiveBriefPanel, LiveEvidencePanel, LiveTracePanel } from './LiveResult'
+import { ResearchHero } from './ResearchHero'
 import { SavedBriefs, useBriefLibrary } from './SavedBriefs'
 import { createResearchBrief, ResearchApiError } from './api'
 import type { ResearchResponse } from './apiTypes'
@@ -21,6 +22,8 @@ export function Workbench({ onModeChange }: { onModeChange: (mode: WorkbenchMode
   const [draft, setDraft] = useState(emptyDraft)
   const [view, setView] = useState<View>({ step: 'edit' })
   const [requestState, setRequestState] = useState<RequestState>({ status: 'idle' })
+  const [selectedClaimIndex, setSelectedClaimIndex] = useState<number | null>(null)
+  const [selectedSourceId, setSelectedSourceId] = useState<string | null>(null)
   const previousView = useRef(view)
   const requestSequence = useRef(0)
   const library = useBriefLibrary()
@@ -69,6 +72,8 @@ export function Workbench({ onModeChange }: { onModeChange: (mode: WorkbenchMode
       })
       if (requestSequence.current !== requestId) return
       setRequestState({ status: 'idle' })
+      setSelectedClaimIndex(null)
+      setSelectedSourceId(null)
       onModeChange('live')
       setView({ step: 'live', input, response })
     } catch (error) {
@@ -82,24 +87,7 @@ export function Workbench({ onModeChange }: { onModeChange: (mode: WorkbenchMode
 
   return (
     <div className="workbench" id="workbench" tabIndex={-1}>
-      <header className="page-heading">
-        <div>
-          <p className="eyebrow page-heading__eyebrow"><span aria-hidden="true" /> Research decision workbench</p>
-          <h1>A useful decision,<br /><span>in one place.</span></h1>
-          <p className="page-heading__description">Frame a technical choice for your AI project.<br className="desktop-break" /> Explore a sample comparison before you build.</p>
-        </div>
-        <div className="signal-diagram" aria-hidden="true">
-          <span className="signal-diagram__label mono">FROM QUESTION TO CLARITY</span>
-          <div className="signal-diagram__track">
-            <span className="signal-node"><Icon name="compass" /></span>
-            <span className="signal-line" />
-            <span className="signal-node signal-node--center"><Icon name="layers" /></span>
-            <span className="signal-line signal-line--lime" />
-            <span className="signal-node signal-node--last"><Icon name="check" /></span>
-          </div>
-          <div className="signal-diagram__captions"><span>Frame</span><span>Ground</span><span>Build</span></div>
-        </div>
-      </header>
+      <ResearchHero />
 
       <div className="preview-note" id="preview-note">
         <Icon name="info" />
@@ -124,10 +112,17 @@ export function Workbench({ onModeChange }: { onModeChange: (mode: WorkbenchMode
           ? <BriefPanel key={`brief-${brief.brief_id}`} brief={brief} saved={library.entries.some(item => item.brief.brief_id === brief.brief_id)}
               onSave={() => library.save(brief)} error={library.saveError} />
           : live
-            ? <LiveBriefPanel response={live.response} />
+          ? <LiveBriefPanel response={live.response} selectedClaimIndex={selectedClaimIndex} onSelectClaim={index => {
+              setSelectedClaimIndex(index === selectedClaimIndex ? null : index)
+              setSelectedSourceId(null)
+            }} />
             : <DemoPicker primary={false} disabled={requestState.status === 'submitting'} onOpen={openDemo} />}
         {live
-          ? <LiveEvidencePanel response={live.response} />
+          ? <LiveEvidencePanel response={live.response} selectedClaimIndex={selectedClaimIndex}
+              selectedSourceId={selectedSourceId} onSelectSource={id => {
+                setSelectedSourceId(id === selectedSourceId ? null : id)
+                setSelectedClaimIndex(null)
+              }} />
           : <EvidencePanel key={brief?.brief_id} brief={brief} />}
         {brief && <ExperimentPanel key={`experiment-${brief.brief_id}`} brief={brief} />}
         {live && <LiveTracePanel response={live.response} />}

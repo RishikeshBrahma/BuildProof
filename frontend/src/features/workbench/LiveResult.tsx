@@ -5,7 +5,10 @@ import type { ResearchClaim, ResearchResponse } from './apiTypes'
 
 type LiveResultProps = { response: ResearchResponse }
 
-export function LiveBriefPanel({ response }: LiveResultProps) {
+export function LiveBriefPanel({ response, selectedClaimIndex, onSelectClaim }: LiveResultProps & {
+  selectedClaimIndex: number | null
+  onSelectClaim: (index: number) => void
+}) {
   const checkStatus = response.trace.find(item => item.stage === 'evidence_check')?.status
   const evidenceState = checkStatus === 'conflicting'
     ? <Badge tone="coral" icon="challenge">Conflicting evidence</Badge>
@@ -41,11 +44,14 @@ export function LiveBriefPanel({ response }: LiveResultProps) {
         <h3 id="claims-title">Claims and uncertainty</h3>
         {response.claims.length
           ? <ul className="live-claims">{response.claims.map((claim, index) => (
-              <li key={`${index}-${claim.text}`}>
-                <div className="live-claim__heading">
+              <li className={selectedClaimIndex === index ? 'is-selected' : ''} key={`${index}-${claim.text}`}>
+                <button className="live-claim__select" type="button" aria-pressed={selectedClaimIndex === index}
+                  onClick={() => onSelectClaim(index)}>
+                  <span className="live-claim__heading">
                   <ClaimBadge stance={claim.stance} />
                   <p>{claim.text}</p>
-                </div>
+                  </span>
+                </button>
                 <ClaimReferences claim={claim} sourceIds={sourceIds} />
                 {claim.uncertainty && <p className="live-uncertainty"><Icon name="warning" />{claim.uncertainty}</p>}
               </li>
@@ -62,7 +68,11 @@ export function LiveBriefPanel({ response }: LiveResultProps) {
   )
 }
 
-export function LiveEvidencePanel({ response }: LiveResultProps) {
+export function LiveEvidencePanel({ response, selectedClaimIndex, selectedSourceId, onSelectSource }: LiveResultProps & {
+  selectedClaimIndex: number | null
+  selectedSourceId: string | null
+  onSelectSource: (id: string) => void
+}) {
   return (
     <Panel id="evidence" title="Returned source records" eyebrow="02 / Evidence"
       accessory={<Badge icon="layers">API data</Badge>} className="evidence-panel live-evidence-panel">
@@ -70,8 +80,14 @@ export function LiveEvidencePanel({ response }: LiveResultProps) {
         ? <p className="panel-caption">The API returned no source records. No sources have been added to this view.</p>
         : <>
             <p className="panel-caption">Source identity and metadata below come from the API response. Passage text may be a web highlight or abstract; it does not imply full-text access.</p>
-            {response.sources.map(source => (
-              <details className="evidence-card" id={sourceAnchor(source.id)} key={source.id}>
+            {response.sources.map(source => {
+              const citedClaims = response.claims
+                .map((claim, index) => ({ claim, index }))
+                .filter(({ claim }) => claim.evidence_ids.includes(source.id))
+              const highlighted = selectedClaimIndex !== null
+                ? response.claims[selectedClaimIndex]?.evidence_ids.includes(source.id) ?? false
+                : selectedSourceId === source.id
+              return <details className={`evidence-card${highlighted ? ' is-highlighted' : ''}`} id={sourceAnchor(source.id)} key={source.id}>
                 <summary>
                   <Badge tone="cyan">{source.provider}</Badge>
                   <span>{source.title || 'Title unavailable'}</span>
@@ -85,8 +101,19 @@ export function LiveEvidencePanel({ response }: LiveResultProps) {
                 {source.passage
                   ? <p className="source-passage">{source.passage}</p>
                   : <p className="source-unavailable">The API returned no passage text for this source.</p>}
+                <button className="source-claim-toggle" type="button" aria-pressed={selectedSourceId === source.id}
+                  onClick={() => onSelectSource(source.id)}>
+                  {selectedSourceId === source.id ? 'Hide cited claims' : `Show ${citedClaims.length} cited claim${citedClaims.length === 1 ? '' : 's'}`}
+                </button>
+                {selectedSourceId === source.id && <ul className="source-claims">
+                  {citedClaims.map(({ claim, index }) => <li key={`${index}-${claim.text}`}>
+                    <ClaimBadge stance={claim.stance} /><span>{claim.text}</span>
+                    {claim.uncertainty && <small>{claim.uncertainty}</small>}
+                  </li>)}
+                  {citedClaims.length === 0 && <li>This source is not cited by a returned claim.</li>}
+                </ul>}
               </details>
-            ))}
+            })}
           </>}
     </Panel>
   )

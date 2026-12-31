@@ -1,0 +1,5 @@
+[remotes.main]
+project_id = "hocqwwuflgcemtjeybuc"
+
+[db.migrations]
+enabled = true

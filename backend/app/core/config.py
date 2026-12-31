@@ -21,8 +21,8 @@ class Settings(BaseSettings):
     ]
 
     # Secrets stay typed as SecretStr and are never logged or rendered by this app.
-    gemini_api_key: SecretStr | None = None
-    gemini_model: str = "gemini-3.8-flash"
+    freemodel_in_api_key: SecretStr | None = None
+    freemodel_model: str = "glm-5.3-flash"
     rag_local_embedding_model: str | None = None
     produck_mcp_url: str | None = None
     produck_api_key: SecretStr | None = None

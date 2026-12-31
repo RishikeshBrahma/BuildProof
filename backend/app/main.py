@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from .api.v1.research import router as research_router
 from .core.config import Settings, get_settings
 from .research import (
-    GeminiBriefSynthesizer,
+    FreeModelBriefSynthesizer,
     ResearchOrchestrator,
     UnavailableProduckAdapter,
 )
@@ -23,9 +23,9 @@ def create_app(
     config = settings or get_settings()
     app = FastAPI(title=config.app_name, version="0.1.0")
     research_provider = UnavailableProduckAdapter()
-    brief_synthesizer = GeminiBriefSynthesizer(
-        config.gemini_api_key,
-        model=config.gemini_model,
+    brief_synthesizer = FreeModelBriefSynthesizer(
+        config.freemodel_in_api_key,
+        model=config.freemodel_model,
     )
     semantic_ranker = (
         LocalSentenceTransformer(config.rag_local_embedding_model)

@@ -1,23 +1,31 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Icon } from '../../components/ui/Icon'
 import { Panel } from '../../components/ui/Panel'
 import { BriefPanel, DemoPicker, ExperimentPanel } from './BriefPanel'
 import { DecisionForm, DecisionSummary } from './DecisionContext'
-import { DemoProgress } from './DemoProgress'
 import { EvidencePanel } from './EvidencePanel'
+import { LiveBriefPanel, LiveEvidencePanel, LiveTracePanel } from './LiveResult'
 import { SavedBriefs, useBriefLibrary } from './SavedBriefs'
+import { createResearchBrief, ResearchApiError } from './api'
+import type { ResearchResponse } from './apiTypes'
 import type { DecisionInput, DemoBrief } from './types'
 
 const emptyDraft: DecisionInput = { question: '', constraints: {} }
-type View = { step: 'edit' | 'progress' | 'review' } | { step: 'demo'; brief: DemoBrief }
+type View =
+  | { step: 'edit' }
+  | { step: 'demo'; brief: DemoBrief }
+  | { step: 'live'; input: DecisionInput; response: ResearchResponse }
+type RequestState = { status: 'idle' } | { status: 'submitting' } | { status: 'failed'; error: ResearchApiError }
 
 export function Workbench() {
   const [draft, setDraft] = useState(emptyDraft)
   const [view, setView] = useState<View>({ step: 'edit' })
+  const [requestState, setRequestState] = useState<RequestState>({ status: 'idle' })
   const previousView = useRef(view)
+  const requestSequence = useRef(0)
   const library = useBriefLibrary()
   const brief = view.step === 'demo' ? view.brief : undefined
-  const finishPreview = useCallback(() => setView({ step: 'review' }), [])
+  const live = view.step === 'live' ? view : undefined
 
   useEffect(() => {
     if (previousView.current === view) return
@@ -28,13 +36,45 @@ export function Workbench() {
   }, [view])
 
   function openDemo(example: DemoBrief) {
+    requestSequence.current += 1
     library.clearMessages()
+    setRequestState({ status: 'idle' })
     setView({ step: 'demo', brief: example })
   }
 
   function edit() {
+    requestSequence.current += 1
     library.clearMessages()
+    setRequestState({ status: 'idle' })
     setView({ step: 'edit' })
+  }
+
+  function updateDraft(next: DecisionInput) {
+    setDraft(next)
+    if (requestState.status === 'failed') setRequestState({ status: 'idle' })
+  }
+
+  async function runLiveResearch(input: DecisionInput) {
+    const requestId = requestSequence.current + 1
+    requestSequence.current = requestId
+    setDraft(input)
+    setRequestState({ status: 'submitting' })
+    library.clearMessages()
+    try {
+      const response = await createResearchBrief({
+        question: input.question,
+        constraints: input.constraints,
+      })
+      if (requestSequence.current !== requestId) return
+      setRequestState({ status: 'idle' })
+      setView({ step: 'live', input, response })
+    } catch (error) {
+      if (requestSequence.current !== requestId) return
+      const apiError = error instanceof ResearchApiError
+        ? error
+        : new ResearchApiError('provider_error', 'The BuildProof API could not complete the request. No demo brief was substituted.')
+      setRequestState({ status: 'failed', error: apiError })
+    }
   }
 
   return (
@@ -60,27 +100,34 @@ export function Workbench() {
 
       <div className="preview-note" id="preview-note">
         <Icon name="info" />
-        <p><strong>Local demo.</strong> Your inputs stay in this tab. Briefs use prewritten demo data. No AI or live research runs.</p>
+        <p><strong>Separate flows.</strong> Live requests use the configured BuildProof API. Demo briefs use prewritten data and never replace a failed API request.</p>
       </div>
 
-      <div className={brief ? 'workbench-grid workbench-grid--demo' : 'workbench-grid'}>
+      <div className={brief ? 'workbench-grid workbench-grid--demo' : live ? 'workbench-grid workbench-grid--live' : 'workbench-grid'}>
         {view.step === 'edit' && (
-          <DecisionForm draft={draft} onChange={setDraft} onPreview={input => {
-            setDraft(input)
-            setView({ step: 'progress' })
-          }} />
+          <DecisionForm
+            draft={draft}
+            submitting={requestState.status === 'submitting'}
+            error={requestState.status === 'failed' ? requestState.error : null}
+            onChange={updateDraft}
+            onSubmit={runLiveResearch}
+          />
         )}
-        {view.step === 'progress' && <DemoProgress onFinish={finishPreview} onCancel={edit} />}
-        {(view.step === 'review' || brief) && (
-          <DecisionSummary input={brief?.input ?? draft} demo={Boolean(brief)} onEdit={edit}
+        {(live || brief) && (
+          <DecisionSummary input={brief?.input ?? live?.input ?? draft} demo={Boolean(brief)} live={Boolean(live)} onEdit={edit}
             onReset={() => { setDraft(emptyDraft); edit() }} />
         )}
         {brief
           ? <BriefPanel key={`brief-${brief.brief_id}`} brief={brief} saved={library.entries.some(item => item.brief.brief_id === brief.brief_id)}
               onSave={() => library.save(brief)} error={library.saveError} />
-          : <DemoPicker primary={view.step === 'review'} disabled={view.step === 'progress'} onOpen={openDemo} />}
-        <EvidencePanel key={brief?.brief_id} brief={brief} />
+          : live
+            ? <LiveBriefPanel response={live.response} />
+            : <DemoPicker primary={false} disabled={requestState.status === 'submitting'} onOpen={openDemo} />}
+        {live
+          ? <LiveEvidencePanel response={live.response} />
+          : <EvidencePanel key={brief?.brief_id} brief={brief} />}
         {brief && <ExperimentPanel key={`experiment-${brief.brief_id}`} brief={brief} />}
+        {live && <LiveTracePanel response={live.response} />}
         <Panel id="how-it-works" title="How it works" eyebrow="The approach" className="guide-panel">
           <ol className="guide-steps">
             <li><span className="guide-step-number">01</span><div><h3>Frame one choice</h3><p>Preview your question with any constraints you know.</p></div></li>

@@ -11,10 +11,14 @@ from ..schemas import (
     TraceEntry,
 )
 from .claim_check import check_claims
-from .gemini import GeminiSynthesisError
 from .normalization import normalize_sources
 from .planner import plan_questions
-from .providers import BriefSynthesizer, ProviderNotConfigured, ResearchProvider
+from .providers import (
+    BriefSynthesizer,
+    ProviderNotConfigured,
+    ResearchProvider,
+    SynthesisError,
+)
 from .retrieval import SemanticSimilarity, retrieve_per_question
 
 MAX_TOTAL_PROVIDER_RESULTS = 12
@@ -130,11 +134,11 @@ class ResearchOrchestrator:
         )
 
         try:
-            draft = await asyncio.wait_for(
+            synthesis = await asyncio.wait_for(
                 self._synthesizer.synthesize(request, plan, evidence_by_question),
                 timeout=self._synthesis_timeout_seconds,
             )
-        except GeminiSynthesisError as exc:
+        except SynthesisError as exc:
             raise ResearchPipelineError(exc.code, exc.message) from exc
         except TimeoutError as exc:
             raise ResearchPipelineError("provider_timeout", "Brief synthesis timed out.") from exc
@@ -142,9 +146,35 @@ class ResearchOrchestrator:
             raise
         except Exception as exc:
             raise ResearchPipelineError("provider_failed", "Brief synthesis failed.") from exc
-        trace.append(TraceEntry(stage="brief_synthesis", status="complete", note="A structured draft was returned by the configured model adapter."))
+        draft = synthesis.draft
+        selected_ids = {
+            source.id for items in synthesis.evidence_by_question.values() for source in items
+        }
+        original_by_id = {source.id: source for source in sources}
+        truncated_ids = {
+            source.id for items in synthesis.evidence_by_question.values() for source in items
+            if source.id in original_by_id and len(source.passage) < len(original_by_id[source.id].passage)
+        }
+        input_tokens = synthesis.usage.input_tokens
+        output_tokens = synthesis.usage.output_tokens
+        trace.append(
+            TraceEntry(
+                stage="brief_synthesis",
+                provider=synthesis.provider,
+                status="complete",
+                note=(
+                    f"Configured model {synthesis.model}; one synthesis request, no retries. "
+                    f"Selected {len(selected_ids)} unique passages; {synthesis.input_bytes} UTF-8 input bytes. "
+                    f"{len(truncated_ids)} passages were shortened for synthesis. "
+                    f"Reported input tokens: {input_tokens if input_tokens is not None else 'not reported'}; "
+                    f"output tokens: {output_tokens if output_tokens is not None else 'not reported'}."
+                ),
+            )
+        )
 
-        evidence_check = check_claims(draft, evidence_by_question)
+        evidence_check = check_claims(
+            draft, synthesis.evidence_by_question, truncated_ids=truncated_ids
+        )
         summary = draft.decision_summary.strip()
         reason = draft.recommended_option.reason.strip()
         if evidence_check.state == "conflicting":
@@ -159,7 +189,7 @@ class ResearchOrchestrator:
                 stage="evidence_check",
                 status=evidence_check.state,
                 note=(
-                    f"Validated claim references against {len(retrieved_ids)} retrieved evidence IDs; "
+                    f"Validated claim references against {len(selected_ids)} evidence IDs actually sent to synthesis; "
                     f"{evidence_check.unsupported_central_count} unsupported central claims were labeled and "
                     f"{evidence_check.invalid_reference_count} invalid references were removed."
                 ),

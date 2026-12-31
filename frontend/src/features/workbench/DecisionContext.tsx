@@ -3,6 +3,7 @@ import { Badge } from '../../components/ui/Badge'
 import { Icon, type IconName } from '../../components/ui/Icon'
 import { Panel } from '../../components/ui/Panel'
 import { demoBriefs } from './fixtures'
+import type { ResearchApiErrorKind } from './api'
 import type { Constraints, DecisionInput } from './types'
 
 const fields: { key: keyof Constraints; label: string; hint: string; icon: IconName }[] = [
@@ -25,16 +26,18 @@ function questionError(question: string) {
 
 type FormProps = {
   draft: DecisionInput
+  submitting: boolean
+  error: { kind: ResearchApiErrorKind; message: string } | null
   onChange: (draft: DecisionInput) => void
-  onPreview: (input: DecisionInput) => void
+  onSubmit: (input: DecisionInput) => void | Promise<void>
 }
 
-export function DecisionForm({ draft, onChange, onPreview }: FormProps) {
+export function DecisionForm({ draft, submitting, error: apiError, onChange, onSubmit }: FormProps) {
   const questionRef = useRef<HTMLTextAreaElement>(null)
   const [attempted, setAttempted] = useState(false)
   const error = attempted || draft.question.length > questionLimit ? questionError(draft.question) : ''
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setAttempted(true)
     if (questionError(draft.question)) {
@@ -47,7 +50,7 @@ export function DecisionForm({ draft, onChange, onPreview }: FormProps) {
       const value = draft.constraints[key]?.trim()
       if (value) constraints[key] = value
     }
-    onPreview({ question: draft.question.trim(), constraints })
+    void onSubmit({ question: draft.question.trim(), constraints })
   }
 
   function useExample() {
@@ -57,13 +60,14 @@ export function DecisionForm({ draft, onChange, onPreview }: FormProps) {
 
   return (
     <Panel id="decision-context" title="Start with a decision." eyebrow="01 / The question" className="context-panel">
-      <form noValidate onSubmit={submit} autoComplete="off">
+      <form noValidate onSubmit={handleSubmit} autoComplete="off" aria-busy={submitting}>
         <div className="field-heading">
           <label htmlFor="question">Decision question <span>(required)</span></label>
           <span className="mono" id="question-length">{draft.question.length} / {questionLimit}</span>
         </div>
         <textarea
           id="question" name="question" ref={questionRef} rows={3} required
+          disabled={submitting}
           placeholder="Which approach should we use for our project?"
           value={draft.question}
           onChange={event => onChange({ ...draft, question: event.target.value })}
@@ -84,6 +88,7 @@ export function DecisionForm({ draft, onChange, onPreview }: FormProps) {
                 <span><Icon name={icon} />{label}</span>
                 <input
                   type="text" name={key} placeholder={hint} maxLength={240}
+                  disabled={submitting}
                   value={draft.constraints[key] ?? ''}
                   onChange={event => onChange({
                     ...draft,
@@ -95,9 +100,15 @@ export function DecisionForm({ draft, onChange, onPreview }: FormProps) {
           </div>
         </fieldset>
         <div className="context-panel__footer">
-          <span className="subtle-note"><Icon name="info" />Only previews your inputs.</span>
-          <button className="button button--primary" type="submit">Preview decision<Icon name="arrow" /></button>
+          <span className="subtle-note"><Icon name="info" />Uses the configured BuildProof API. Demo briefs stay separate.</span>
+          <button className="button button--primary" type="submit" disabled={submitting}>
+            {submitting ? 'Sending request…' : 'Run live research'}<Icon name="arrow" />
+          </button>
         </div>
+        {submitting && <p className="request-status" role="status" aria-live="polite">Submitting your decision to the BuildProof API…</p>}
+        {apiError && <p className={apiError.kind === 'provider_not_configured' ? 'provider-notice' : 'inline-error'} role="alert">
+          <Icon name={apiError.kind === 'provider_not_configured' ? 'info' : 'warning'} />{apiError.message}
+        </p>}
       </form>
     </Panel>
   )
@@ -106,20 +117,29 @@ export function DecisionForm({ draft, onChange, onPreview }: FormProps) {
 type SummaryProps = {
   input: DecisionInput
   demo: boolean
+  live?: boolean
   onEdit: () => void
   onReset: () => void
 }
 
-export function DecisionSummary({ input, demo, onEdit, onReset }: SummaryProps) {
+export function DecisionSummary({ input, demo, live = false, onEdit, onReset }: SummaryProps) {
   return (
     <Panel id="decision-context" title={demo ? 'Example project' : 'Your decision'} eyebrow="01 / The question"
-      accessory={demo || input.question === example
-        ? <Badge tone="amber">{demo ? 'Demo data' : 'Demo question'}</Badge>
-        : <Badge tone="cyan">Local preview</Badge>}
+      accessory={demo
+        ? <Badge tone="amber">Demo data</Badge>
+        : live
+          ? <Badge tone="cyan">API response</Badge>
+          : input.question === example
+            ? <Badge tone="amber">Demo question</Badge>
+            : <Badge tone="cyan">Local preview</Badge>}
       className="context-panel">
       <div className="question-preview">
         <blockquote>{input.question}</blockquote>
-        <p>{demo ? 'This example uses its own constraints. Your draft stays separate.' : 'Your inputs stay in this tab. No research has run.'}</p>
+        <p>{demo
+          ? 'This example uses its own constraints. Your draft stays separate.'
+          : live
+            ? 'These are the inputs sent with the API request that returned the brief.'
+            : 'Your inputs stay in this tab. No research has run.'}</p>
       </div>
       <dl className="constraint-grid summary-grid">
         {fields.map(({ key, label, icon }) => (

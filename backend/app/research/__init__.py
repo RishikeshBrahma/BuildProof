@@ -1,23 +1,24 @@
 """Provider and synthesis interfaces."""
 
-from .gemini import GeminiBriefSynthesizer, GeminiSynthesisError
+from .freemodel import FreeModelBriefSynthesizer
 from .pipeline import ResearchOrchestrator, ResearchPipelineError
 from .providers import (
     BriefSynthesizer,
     ProviderNotConfigured,
     ResearchProvider,
+    SynthesisError,
     UnavailableBriefSynthesizer,
     UnavailableProduckAdapter,
 )
 
 __all__ = [
     "BriefSynthesizer",
-    "GeminiBriefSynthesizer",
-    "GeminiSynthesisError",
+    "FreeModelBriefSynthesizer",
     "ProviderNotConfigured",
     "ResearchOrchestrator",
     "ResearchPipelineError",
     "ResearchProvider",
+    "SynthesisError",
     "UnavailableBriefSynthesizer",
     "UnavailableProduckAdapter",
 ]

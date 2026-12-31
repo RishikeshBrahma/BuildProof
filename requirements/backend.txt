@@ -10,6 +10,9 @@ pydantic-settings>=2.16.4,<3.0.0
 # Application HTTP requests. MCP 2.x manages its separate httpx2 dependency.
 httpx>=0.29.0,<0.30.0
 
+# Official OpenAI SDK for the OpenAI-compatible FreeModel synthesis endpoint.
+openai>=3.77.0,<4.0.0
+
 # Official MCP client SDK for the planned hosted Produck connection.
 # Route/auth validation is still required before live integration.
 mcp>=2.4.1,<3.0.0

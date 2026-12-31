@@ -1,5 +1,6 @@
 """Research and synthesis interfaces with safe unavailable defaults."""
 
+from dataclasses import dataclass
 from typing import Protocol
 
 from ..schemas import ResearchPlan, ResearchRequest, Source, SynthesisDraft
@@ -7,6 +8,33 @@ from ..schemas import ResearchPlan, ResearchRequest, Source, SynthesisDraft
 
 class ProviderNotConfigured(RuntimeError):
     """Raised when a required implementation is deliberately unavailable."""
+
+
+class SynthesisError(RuntimeError):
+    """Only static, public-safe messages may cross the provider boundary."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+@dataclass(frozen=True)
+class TokenUsage:
+    """Provider-reported counts, never estimates or inferred billing amounts."""
+
+    input_tokens: int | None = None
+    output_tokens: int | None = None
+
+
+@dataclass(frozen=True)
+class SynthesisResult:
+    draft: SynthesisDraft
+    evidence_by_question: dict[str, list[Source]]
+    provider: str
+    model: str
+    usage: TokenUsage
+    input_bytes: int
 
 
 class ResearchProvider(Protocol):
@@ -27,7 +55,7 @@ class BriefSynthesizer(Protocol):
         request: ResearchRequest,
         plan: ResearchPlan,
         evidence_by_question: dict[str, list[Source]],
-    ) -> SynthesisDraft: ...
+    ) -> SynthesisResult: ...
 
 
 class UnavailableProduckAdapter:
@@ -61,6 +89,6 @@ class UnavailableBriefSynthesizer:
         request: ResearchRequest,
         plan: ResearchPlan,
         evidence_by_question: dict[str, list[Source]],
-    ) -> SynthesisDraft:
+    ) -> SynthesisResult:
         del request, plan, evidence_by_question
         raise ProviderNotConfigured("The research synthesis provider is not configured.")

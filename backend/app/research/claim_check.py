@@ -19,7 +19,12 @@ def _is_partial_material(source: Source) -> bool:
     return any(label in source_type for label in ("snippet", "abstract", "search result", "metadata only"))
 
 
-def check_claims(draft: SynthesisDraft, retrieved_by_question: dict[str, list[Source]]) -> EvidenceCheck:
+def check_claims(
+    draft: SynthesisDraft,
+    retrieved_by_question: dict[str, list[Source]],
+    *,
+    truncated_ids: set[str] | frozenset[str] = frozenset(),
+) -> EvidenceCheck:
     retrieved_ids = all_retrieved_ids(retrieved_by_question)
     source_by_id = {source.id: source for sources in retrieved_by_question.values() for source in sources}
     unsupported_central = 0
@@ -27,6 +32,7 @@ def check_claims(draft: SynthesisDraft, retrieved_by_question: dict[str, list[So
     checked: list[Claim] = []
     central_stances: set[str] = set()
     central_claim_indices: set[int] = set()
+    cites_truncated_passage = False
 
     for draft_claim in draft.claims:
         valid_ids = list(dict.fromkeys(item for item in draft_claim.evidence_ids if item in retrieved_ids))
@@ -45,6 +51,10 @@ def check_claims(draft: SynthesisDraft, retrieved_by_question: dict[str, list[So
             partial = any(_is_partial_material(source_by_id[item]) for item in valid_ids)
             if partial:
                 caveat = "The cited material is an abstract or snippet, not necessarily full text."
+                uncertainty = f"{uncertainty} {caveat}".strip() if uncertainty else caveat
+            if truncated_ids.intersection(valid_ids):
+                cites_truncated_passage = True
+                caveat = "A cited passage was shortened for the synthesis budget; review the available source text."
                 uncertainty = f"{uncertainty} {caveat}".strip() if uncertainty else caveat
 
         if draft_claim.central and valid_ids:
@@ -81,7 +91,7 @@ def check_claims(draft: SynthesisDraft, retrieved_by_question: dict[str, list[So
     )
     if conflicting:
         state: EvidenceState = "conflicting"
-    elif unsupported_central or invalid_references or partial_only or not checked:
+    elif unsupported_central or invalid_references or partial_only or cites_truncated_passage or not checked:
         state = "limited"
     else:
         state = "adequate"

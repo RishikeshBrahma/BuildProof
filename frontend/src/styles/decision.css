@@ -113,6 +113,55 @@
 .workbench-grid--demo .guide-steps li { flex: 1; }
 .workbench-grid--demo .context-panel { display: flex; flex-direction: column; }
 .workbench-grid--demo .context-panel__footer { margin-top: auto; }
+.workbench-grid--live {
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  grid-template-areas: 'context live-brief' 'evidence live-trace' 'guide guide';
+}
+.live-brief-panel { grid-area: live-brief; }
+.live-evidence-panel { grid-area: evidence; }
+.live-trace-panel { grid-area: live-trace; }
+.live-brief-panel .panel-caption { margin-bottom: var(--space-4); }
+.decision-summary { margin-bottom: var(--space-5); line-height: 1.7; }
+.live-section { margin-top: var(--space-5); }
+.live-section > h3 { margin-bottom: var(--space-3); }
+.live-claims { list-style: none; }
+.live-claims > li { padding-block: var(--space-3); border-top: 1px solid var(--color-border); }
+.live-claim__heading { display: flex; align-items: flex-start; gap: var(--space-2); }
+.live-claim__heading > p { min-width: 0; line-height: 1.65; }
+.claim-references, .claim-reference-note, .live-uncertainty, .first-experiment > p {
+  margin-top: var(--space-2);
+  color: var(--color-muted);
+  font-size: var(--text-label);
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.claim-references a, .source-metadata a { color: var(--color-cyan); text-decoration: underline; text-underline-offset: 3px; }
+.live-uncertainty { display: flex; align-items: flex-start; gap: var(--space-2); color: var(--color-amber); }
+.live-uncertainty .icon { margin-top: 2px; }
+.first-experiment { padding: var(--space-4); border-radius: var(--radius-md); background: var(--color-elevated); }
+.first-experiment ol { display: grid; gap: var(--space-2); padding-left: var(--space-5); }
+.first-experiment li { padding-left: var(--space-1); color: var(--color-muted); font-size: var(--text-label); line-height: 1.65; }
+.source-metadata { display: grid; gap: var(--space-2); margin-top: var(--space-3); }
+.source-metadata > div { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: var(--space-2); }
+.source-metadata dt { color: var(--color-muted); font-size: var(--text-xs); }
+.source-metadata dd { min-width: 0; font-size: var(--text-label); overflow-wrap: anywhere; }
+.source-passage { margin-top: var(--space-3); white-space: pre-wrap; }
+.trace-provider { color: var(--color-cyan) !important; }
+.request-status { margin-top: var(--space-3); color: var(--color-cyan); font-size: var(--text-label); }
+.provider-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-amber);
+  border-radius: var(--radius-md);
+  color: var(--color-amber);
+  background: var(--color-amber-soft);
+  font-size: var(--text-label);
+  line-height: 1.6;
+}
+.provider-notice .icon { margin-top: 2px; }
 .experiment-panel { grid-area: experiment; }
 .workbench-grid--demo :is(.brief-panel, .experiment-panel, .evidence-card) p:where(:not(.inline-error)),
 .run-trace li, .saved-briefs li p {
@@ -189,6 +238,10 @@
   .workbench-grid--demo {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: 'context' 'brief' 'evidence' 'experiment' 'guide';
+  }
+  .workbench-grid--live {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'context' 'live-brief' 'evidence' 'live-trace' 'guide';
   }
   .context-panel input { font-size: var(--text-base); }
   .context-panel .constraints .constraint-grid { grid-template-columns: minmax(0, 1fr); }

@@ -2,7 +2,7 @@
 
 from typing import Protocol
 
-from ..schemas import ResearchRequest, ResearchResponse, Source
+from ..schemas import ResearchPlan, ResearchRequest, Source, SynthesisDraft
 
 
 class ProviderNotConfigured(RuntimeError):
@@ -10,15 +10,24 @@ class ProviderNotConfigured(RuntimeError):
 
 
 class ResearchProvider(Protocol):
-    async def retrieve(self, request: ResearchRequest) -> list[Source]: ...
+    async def retrieve(
+        self,
+        request: ResearchRequest,
+        plan: ResearchPlan,
+        *,
+        max_results_per_question: int,
+        max_total_results: int,
+        max_schema_corrections_per_call: int,
+    ) -> list[Source]: ...
 
 
 class BriefSynthesizer(Protocol):
     async def synthesize(
         self,
         request: ResearchRequest,
-        sources: list[Source],
-    ) -> ResearchResponse: ...
+        plan: ResearchPlan,
+        evidence_by_question: dict[str, list[Source]],
+    ) -> SynthesisDraft: ...
 
 
 class UnavailableProduckAdapter:
@@ -27,11 +36,20 @@ class UnavailableProduckAdapter:
     This adapter performs no network calls and never returns fixture evidence.
     """
 
-    async def retrieve(self, request: ResearchRequest) -> list[Source]:
-        del request
+    async def retrieve(
+        self,
+        request: ResearchRequest,
+        plan: ResearchPlan,
+        *,
+        max_results_per_question: int,
+        max_total_results: int,
+        max_schema_corrections_per_call: int,
+    ) -> list[Source]:
+        del request, plan, max_results_per_question, max_total_results, max_schema_corrections_per_call
         raise ProviderNotConfigured(
             "Produck research is unavailable until the hosted MCP tool names, "
-            "schemas, authentication requirements, and provider coverage are verified."
+            "complete schemas, authentication requirements, provider coverage, "
+            "request limits, and billing basis are verified."
         )
 
 
@@ -41,7 +59,8 @@ class UnavailableBriefSynthesizer:
     async def synthesize(
         self,
         request: ResearchRequest,
-        sources: list[Source],
-    ) -> ResearchResponse:
-        del request, sources
+        plan: ResearchPlan,
+        evidence_by_question: dict[str, list[Source]],
+    ) -> SynthesisDraft:
+        del request, plan, evidence_by_question
         raise ProviderNotConfigured("The research synthesis provider is not configured.")

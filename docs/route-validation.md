@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The public Produck docs explain the hosted router's `search` and `execute` tools and list candidate providers. They do not establish the exact route IDs, schemas, auth, or content returned for this project. Verify those before backend integration.
+The available Produck documentation does not establish this project's hosted research-router endpoint or its route discovery and execution contract. Verify those before backend integration.
 
 ## Candidate provider jobs
 
@@ -56,3 +56,10 @@ Proceed to live agent implementation only when the required route schemas, crede
 ### Remaining verification
 
 Use the hosted API Router's own read-only route-search and route-description operations in an authenticated environment to record the actual candidate provider routes, complete schemas, credential requirements, response content, limits, and a clear billing basis before any execution call. Confirm the Gemini project's tier and intended model before a connectivity request.
+
+## Phase 4 verification
+
+- The local Produck plugin workflow search returned no saved FastAPI/RAG/MCP workflow. Its network service discovery returned no searchable service for this task.
+- The Produck tools available in the Codex session support workflow discovery and connected-app tool discovery. They do not expose hosted research-router route search, route description, or route execution.
+- The official [Produck MCP overview](https://produck.dev/glossary/mcp-server) describes the generic MCP `tools/list` and `tools/call` protocol, not BuildProof's hosted research router. The official [Produck Inference quickstart](https://www.produckai.com/docs/quickstart/) documents a separate OpenAI-compatible chat API and `PRODUCK_API_KEY`; it does not establish a research-router endpoint or source-route contract.
+- No hosted router call was made. The endpoint/transport, auth, search/describe/execute tool names and full schemas, provider coverage, limits, and billing basis remain unverified.

@@ -51,6 +51,26 @@ class Alternative(BaseModel):
 
 
 EvidenceStance = Literal["support", "challenge", "context"]
+QuestionPurpose = Literal["options", "fit", "counterevidence"]
+EvidenceState = Literal["adequate", "limited", "conflicting"]
+
+
+class PlannedQuestion(BaseModel):
+    id: str
+    purpose: QuestionPurpose
+    query: str
+
+
+class ResearchPlan(BaseModel):
+    questions: list[PlannedQuestion] = Field(min_length=1, max_length=4)
+
+
+class DraftClaim(BaseModel):
+    text: str
+    stance: EvidenceStance
+    evidence_ids: list[str] = Field(default_factory=list, max_length=8)
+    uncertainty: str | None = None
+    central: bool = False
 
 
 class Claim(BaseModel):
@@ -73,6 +93,14 @@ class Source(BaseModel):
 class FirstExperiment(BaseModel):
     steps: list[str] = Field(min_length=1)
     expected_signal: str
+
+
+class SynthesisDraft(BaseModel):
+    decision_summary: str
+    recommended_option: RecommendedOption
+    alternatives: list[Alternative] = Field(max_length=2)
+    claims: list[DraftClaim] = Field(max_length=16)
+    first_experiment: FirstExperiment
 
 
 class TraceEntry(BaseModel):
@@ -101,3 +129,15 @@ class ProviderUnavailable(BaseModel):
     code: Literal["provider_not_configured"] = "provider_not_configured"
     message: str
     detail: str
+
+
+class ProviderFailure(BaseModel):
+    status: Literal["error"] = "error"
+    code: Literal[
+        "provider_auth_failed",
+        "provider_quota_exceeded",
+        "provider_timeout",
+        "provider_failed",
+        "invalid_provider_response",
+    ]
+    message: str

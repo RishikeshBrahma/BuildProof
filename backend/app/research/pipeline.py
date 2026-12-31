@@ -1,0 +1,215 @@
+"""Bounded orchestration for planning, retrieval, synthesis, and evidence checks."""
+
+import asyncio
+import uuid
+
+from ..schemas import (
+    FirstExperiment,
+    ResearchRequest,
+    ResearchResponse,
+    Source,
+    TraceEntry,
+)
+from .claim_check import check_claims
+from .gemini import GeminiSynthesisError
+from .normalization import normalize_sources
+from .planner import plan_questions
+from .providers import BriefSynthesizer, ProviderNotConfigured, ResearchProvider
+from .retrieval import SemanticSimilarity, retrieve_per_question
+
+MAX_TOTAL_PROVIDER_RESULTS = 12
+MAX_RESULTS_PER_QUESTION = 4
+MAX_SCHEMA_CORRECTIONS_PER_CALL = 1
+
+
+class ResearchPipelineError(RuntimeError):
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+class ResearchOrchestrator:
+    def __init__(
+        self,
+        provider: ResearchProvider,
+        synthesizer: BriefSynthesizer,
+        *,
+        provider_timeout_seconds: float = 15.0,
+        synthesis_timeout_seconds: float = 35.0,
+        max_total_results: int = MAX_TOTAL_PROVIDER_RESULTS,
+        max_results_per_question: int = MAX_RESULTS_PER_QUESTION,
+        semantic_similarity: SemanticSimilarity | None = None,
+    ) -> None:
+        self._provider = provider
+        self._synthesizer = synthesizer
+        self._provider_timeout_seconds = provider_timeout_seconds
+        self._synthesis_timeout_seconds = synthesis_timeout_seconds
+        self._max_total_results = max_total_results
+        self._max_results_per_question = max_results_per_question
+        self._semantic_similarity = semantic_similarity
+
+    async def run(self, request: ResearchRequest) -> ResearchResponse:
+        trace: list[TraceEntry] = []
+        plan = plan_questions(request)
+        trace.append(
+            TraceEntry(
+                stage="question_planning",
+                status="complete",
+                note=f"Prepared {len(plan.questions)} focused questions from the decision and stated constraints.",
+            )
+        )
+
+        try:
+            raw_sources = await asyncio.wait_for(
+                self._provider.retrieve(
+                    request,
+                    plan,
+                    max_results_per_question=self._max_results_per_question,
+                    max_total_results=self._max_total_results,
+                    max_schema_corrections_per_call=MAX_SCHEMA_CORRECTIONS_PER_CALL,
+                ),
+                timeout=self._provider_timeout_seconds,
+            )
+        except ProviderNotConfigured:
+            raise
+        except TimeoutError as exc:
+            raise ResearchPipelineError("provider_timeout", "Research retrieval timed out.") from exc
+        except ResearchPipelineError:
+            raise
+        except Exception as exc:
+            raise ResearchPipelineError("provider_failed", "Research retrieval failed.") from exc
+
+        trace.append(
+            TraceEntry(stage="provider_retrieval", status="complete", note="Provider results were returned within the configured request bounds.")
+        )
+        sources = normalize_sources(raw_sources, max_sources=self._max_total_results)
+        trace.append(
+            TraceEntry(
+                stage="evidence_normalization",
+                status="complete" if sources else "limited",
+                note=f"Normalized {len(sources)} source passages; exact provider duplicates were removed.",
+            )
+        )
+
+        retrieval_note = "Keyword matching was used per planned question."
+        try:
+            evidence_by_question = await asyncio.wait_for(
+                asyncio.to_thread(
+                    retrieve_per_question,
+                    plan,
+                    sources,
+                    per_question_limit=self._max_results_per_question,
+                    semantic_similarity=self._semantic_similarity,
+                ),
+                timeout=15.0,
+            )
+        except (OSError, RuntimeError, ValueError, TimeoutError):
+            evidence_by_question = await asyncio.wait_for(
+                asyncio.to_thread(
+                    retrieve_per_question,
+                    plan,
+                    sources,
+                    per_question_limit=self._max_results_per_question,
+                ),
+                timeout=5.0,
+            )
+            retrieval_note = "Keyword retrieval completed; optional local semantic ranking was unavailable."
+
+        retrieved_ids = {source.id for items in evidence_by_question.values() for source in items}
+        if not retrieved_ids:
+            trace.append(TraceEntry(stage="per_question_retrieval", status="limited", note="No usable passage matched the planned questions."))
+            return _no_evidence_response(sources, trace)
+
+        trace.append(
+            TraceEntry(
+                stage="per_question_retrieval",
+                status="complete",
+                note=f"{len(retrieved_ids)} unique passages were retrieved across {len(plan.questions)} questions. {retrieval_note}",
+            )
+        )
+
+        try:
+            draft = await asyncio.wait_for(
+                self._synthesizer.synthesize(request, plan, evidence_by_question),
+                timeout=self._synthesis_timeout_seconds,
+            )
+        except GeminiSynthesisError as exc:
+            raise ResearchPipelineError(exc.code, exc.message) from exc
+        except TimeoutError as exc:
+            raise ResearchPipelineError("provider_timeout", "Brief synthesis timed out.") from exc
+        except ResearchPipelineError:
+            raise
+        except Exception as exc:
+            raise ResearchPipelineError("provider_failed", "Brief synthesis failed.") from exc
+        trace.append(TraceEntry(stage="brief_synthesis", status="complete", note="A structured draft was returned by the configured model adapter."))
+
+        evidence_check = check_claims(draft, evidence_by_question)
+        summary = draft.decision_summary.strip()
+        reason = draft.recommended_option.reason.strip()
+        if evidence_check.state == "conflicting":
+            summary = f"Evidence is mixed: cited central claims support and challenge the recommendation. {summary}"
+            reason = f"{reason} Treat this as conditional while the cited disagreement is unresolved."
+        elif evidence_check.state == "limited":
+            summary = f"Evidence is limited: some central claims or source passages are incomplete. {summary}"
+            reason = f"{reason} Treat this as a working hypothesis until the evidence gap is checked."
+
+        trace.append(
+            TraceEntry(
+                stage="evidence_check",
+                status=evidence_check.state,
+                note=(
+                    f"Validated claim references against {len(retrieved_ids)} retrieved evidence IDs; "
+                    f"{evidence_check.unsupported_central_count} unsupported central claims were labeled and "
+                    f"{evidence_check.invalid_reference_count} invalid references were removed."
+                ),
+            )
+        )
+
+        return ResearchResponse(
+            brief_id=uuid.uuid4().hex,
+            decision_summary=summary,
+            recommended_option=draft.recommended_option.model_copy(update={"reason": reason}),
+            alternatives=draft.alternatives,
+            claims=evidence_check.claims,
+            sources=sources,
+            first_experiment=draft.first_experiment,
+            trace=trace,
+        )
+
+
+def _no_evidence_response(sources: list[Source], trace: list[TraceEntry]) -> ResearchResponse:
+    trace.append(
+        TraceEntry(
+            stage="evidence_check",
+            status="limited",
+            note="No usable retrieved passage supports a source-grounded recommendation.",
+        )
+    )
+    return ResearchResponse(
+        brief_id=uuid.uuid4().hex,
+        decision_summary="The available results do not contain usable passages for an evidence-grounded recommendation.",
+        recommended_option={
+            "name": "No evidence-backed option yet",
+            "reason": "Compare candidate approaches on a small sample from your project before choosing one.",
+        },
+        alternatives=[],
+        claims=[
+            {
+                "text": "The available results do not establish which option fits this project.",
+                "stance": "context",
+                "evidence_ids": [],
+                "uncertainty": "No usable retrieved evidence passage was available for the planned questions.",
+            }
+        ],
+        sources=sources,
+        first_experiment=FirstExperiment(
+            steps=[
+                "Select a small representative sample from the project.",
+                "Try the leading candidate approaches on the same sample.",
+                "Record the result and constraint that should decide the next step.",
+            ],
+            expected_signal="A repeatable comparison result and a clear remaining evidence gap.",
+        ),
+        trace=trace,
+    )

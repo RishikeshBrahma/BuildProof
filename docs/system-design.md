@@ -70,6 +70,8 @@ For route errors, the agent may make one schema-informed correction/retry when s
 
 `POST /api/v1/research`
 
+This is BuildProof's proposed FastAPI contract. It is not a Produck provider route schema. Route IDs, provider auth, limits, and source response shapes remain subject to `docs/route-validation.md`.
+
 Request fields:
 - `question: string`
 - `constraints: { data_description?, data_size?, hardware?, budget?, deadline?, stack? }`
@@ -79,12 +81,12 @@ Response fields:
 - `decision_summary: string`
 - `recommended_option: { name, reason }`
 - `alternatives: [{ name, benefits, tradeoffs }]`
-- `claims: [{ text, stance, evidence_ids, uncertainty }]`
-- `sources: [{ id, title, url, provider, source_type, date, passage }]`
+- `claims: [{ text, stance: "support" | "challenge" | "context", evidence_ids, uncertainty }]`
+- `sources: [{ id, title, url, provider, source_type?, date?, passage }]` (`source_type` and `date` may be absent when a verified provider response does not include them)
 - `first_experiment: { steps, expected_signal }`
-- `trace: [{ stage, provider?, route_id?, status, note }]`
+- `trace: [{ stage, provider?, route_id?, status, note }]` (`provider` and `route_id` must come from the actual backend call trace)
 
-These are proposed application contracts, not Produck provider route schemas.
+For an empty, insufficient, or conflicting evidence set, return the evidence limitations and source records actually available. The frontend can render limited-evidence and conflicting-evidence states from those records without a confidence percentage. Their exact response fields remain open until validated against real provider output. Demo fixtures and traces must remain labeled separately from responses returned by this endpoint.
 
 ## 5. RAG and feature engineering
 

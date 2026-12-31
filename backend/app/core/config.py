@@ -24,8 +24,6 @@ class Settings(BaseSettings):
     freemodel_in_api_key: SecretStr | None = None
     freemodel_model: str = "glm-5.3-flash"
     rag_local_embedding_model: str | None = None
-    produck_mcp_url: str | None = None
-    produck_api_key: SecretStr | None = None
     exa_api_key: SecretStr | None = None
     openalex_api_key: SecretStr | None = None
 

@@ -11,7 +11,7 @@ export type ResearchConstraints = {
 
 export type ResearchRequest = {
   question: string
-  constraints: ResearchConstraints
+  constraints?: ResearchConstraints
 }
 
 export type ResearchClaim = {
@@ -28,6 +28,7 @@ export type ResearchSource = {
   provider: string
   source_type?: string | null
   date?: string | null
+  doi?: string | null
   passage: string
 }
 

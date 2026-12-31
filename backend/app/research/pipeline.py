@@ -65,7 +65,7 @@ class ResearchOrchestrator:
         )
 
         try:
-            raw_sources = await asyncio.wait_for(
+            retrieval = await asyncio.wait_for(
                 self._provider.retrieve(
                     request,
                     plan,
@@ -84,10 +84,19 @@ class ResearchOrchestrator:
         except Exception as exc:
             raise ResearchPipelineError("provider_failed", "Research retrieval failed.") from exc
 
+        trace.extend(outcome.as_trace_entry() for outcome in retrieval.outcomes)
+        provider_partial = any(outcome.status != "complete" for outcome in retrieval.outcomes)
+        sources = normalize_sources(retrieval.sources, max_sources=self._max_total_results)
         trace.append(
-            TraceEntry(stage="provider_retrieval", status="complete", note="Provider results were returned within the configured request bounds.")
+            TraceEntry(
+                stage="provider_retrieval",
+                status="partial" if provider_partial else "complete",
+                note=(
+                    f"Normalized results from {len(retrieval.outcomes)} provider(s) into "
+                    f"{len(sources)} source passages; each configured provider was called at most once."
+                ),
+            )
         )
-        sources = normalize_sources(raw_sources, max_sources=self._max_total_results)
         trace.append(
             TraceEntry(
                 stage="evidence_normalization",
@@ -123,6 +132,16 @@ class ResearchOrchestrator:
         retrieved_ids = {source.id for items in evidence_by_question.values() for source in items}
         if not retrieved_ids:
             trace.append(TraceEntry(stage="per_question_retrieval", status="limited", note="No usable passage matched the planned questions."))
+            failures = [
+                outcome.error_code
+                for outcome in retrieval.outcomes
+                if outcome.error_code and outcome.error_code != "provider_not_configured"
+            ]
+            if failures:
+                raise ResearchPipelineError(
+                    _preferred_provider_error(failures),
+                    "Configured research providers returned no usable evidence. No retry was made.",
+                )
             return _no_evidence_response(sources, trace)
 
         trace.append(
@@ -175,19 +194,22 @@ class ResearchOrchestrator:
         evidence_check = check_claims(
             draft, synthesis.evidence_by_question, truncated_ids=truncated_ids
         )
+        evidence_state = evidence_check.state
+        if provider_partial and evidence_state == "adequate":
+            evidence_state = "limited"
         summary = draft.decision_summary.strip()
         reason = draft.recommended_option.reason.strip()
-        if evidence_check.state == "conflicting":
+        if evidence_state == "conflicting":
             summary = f"Evidence is mixed: cited central claims support and challenge the recommendation. {summary}"
             reason = f"{reason} Treat this as conditional while the cited disagreement is unresolved."
-        elif evidence_check.state == "limited":
+        elif evidence_state == "limited":
             summary = f"Evidence is limited: some central claims or source passages are incomplete. {summary}"
             reason = f"{reason} Treat this as a working hypothesis until the evidence gap is checked."
 
         trace.append(
             TraceEntry(
                 stage="evidence_check",
-                status=evidence_check.state,
+                status=evidence_state,
                 note=(
                     f"Validated claim references against {len(selected_ids)} evidence IDs actually sent to synthesis; "
                     f"{evidence_check.unsupported_central_count} unsupported central claims were labeled and "
@@ -243,3 +265,16 @@ def _no_evidence_response(sources: list[Source], trace: list[TraceEntry]) -> Res
         ),
         trace=trace,
     )
+
+
+def _preferred_provider_error(codes: list[str]) -> str:
+    for code in (
+        "provider_auth_failed",
+        "provider_quota_exceeded",
+        "provider_timeout",
+        "invalid_provider_response",
+        "provider_failed",
+    ):
+        if code in codes:
+            return code
+    return "provider_failed"

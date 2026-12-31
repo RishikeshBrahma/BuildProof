@@ -79,6 +79,7 @@ export function LiveEvidencePanel({ response }: LiveResultProps) {
                 <dl className="source-metadata">
                   <div><dt>Source type</dt><dd>{source.source_type || 'Not provided'}</dd></div>
                   <div><dt>Date</dt><dd>{source.date || 'Not provided'}</dd></div>
+                  {source.doi && <div><dt>DOI</dt><dd>{source.doi}</dd></div>}
                   <div><dt>URL</dt><dd><a href={source.url} target="_blank" rel="noopener noreferrer">{source.url}</a></dd></div>
                 </dl>
                 {source.passage

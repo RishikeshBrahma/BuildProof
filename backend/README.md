@@ -10,7 +10,7 @@ The health URL is `http://127.0.0.1:8000/health`.
 
 The route-independent pipeline plans a small set of focused questions, normalizes and deduplicates typed source passages, retrieves evidence per question with local BM25, checks claim IDs, and produces a bounded stage trace. Optional local sentence-transformer ranking can be enabled with `RAG_LOCAL_EMBEDDING_MODEL`; it uses only cached local model weights. The large retrieval packages remain optional in `requirements/rag.txt`. No hosted embeddings endpoint is used.
 
-The research endpoint still returns a structured HTTP 503 `provider_not_configured` response because no hosted Produck research adapter is enabled. The `UnavailableProduckAdapter` makes no network call and never returns demo fixtures. FreeModel only synthesizes retrieved evidence; it does not replace Produck's research/search responsibility. The endpoint cannot reach synthesis until a verified research provider returns usable evidence.
+The research endpoint uses direct Exa and OpenAlex APIs when their server-side credentials are configured. It makes at most one `lite` Exa request and one OpenAlex works request per run, with at most three results from each provider and no automatic retries. If neither research credential is configured, it returns a structured HTTP 503 `provider_not_configured` response. A missing or failing provider is recorded as partial coverage when the other provider returns evidence. FreeModel only synthesizes retrieved evidence. No demo fixtures are returned as live results.
 
 ## FreeModel setup
 
@@ -34,4 +34,4 @@ HTTP 401/403 become a safe access error, 402/429 a quota/rate-limit error, and 4
 
 `Settings` loads server-side variables from the process environment or the root `.env`. Credential fields use Pydantic `SecretStr`. Vite's default local frontend origin on port 5173 is allowed for `localhost` and `127.0.0.1`. No auth, user database, or server persistence is included. App startup performs no provider or model calls.
 
-Before implementing a Produck client, complete `../docs/route-validation.md` with the verified hosted MCP endpoint/transport, search/describe/execute tool names and full schemas, authentication requirements, billing basis, route limits, and actual provider coverage. The documented route names and schemas are not currently available to this app.
+The hosted Produck router is not used by the current research runtime. Before adding it as a replacement or additional provider, complete `../docs/route-validation.md` with its verified MCP endpoint/transport, tool names and schemas, authentication requirements, billing basis, limits, and provider coverage.

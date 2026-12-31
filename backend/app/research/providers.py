@@ -3,11 +3,15 @@
 from dataclasses import dataclass
 from typing import Protocol
 
-from ..schemas import ResearchPlan, ResearchRequest, Source, SynthesisDraft
+from ..schemas import ResearchPlan, ResearchRequest, Source, SynthesisDraft, TraceEntry
 
 
 class ProviderNotConfigured(RuntimeError):
     """Raised when a required implementation is deliberately unavailable."""
+
+    def __init__(self, detail: str) -> None:
+        super().__init__(detail)
+        self.detail = detail
 
 
 class SynthesisError(RuntimeError):
@@ -37,6 +41,32 @@ class SynthesisResult:
     input_bytes: int
 
 
+@dataclass(frozen=True)
+class ProviderOutcome:
+    """Safe provider outcome metadata for the visible run trace."""
+
+    provider: str
+    status: str
+    note: str
+    error_code: str | None = None
+
+    def as_trace_entry(self) -> TraceEntry:
+        return TraceEntry(
+            stage="provider_search",
+            provider=self.provider,
+            status=self.status,
+            note=self.note,
+        )
+
+
+@dataclass(frozen=True)
+class ProviderRetrieval:
+    """Evidence records and per-provider outcomes from one bounded run."""
+
+    sources: list[Source]
+    outcomes: list[ProviderOutcome]
+
+
 class ResearchProvider(Protocol):
     async def retrieve(
         self,
@@ -46,7 +76,7 @@ class ResearchProvider(Protocol):
         max_results_per_question: int,
         max_total_results: int,
         max_schema_corrections_per_call: int,
-    ) -> list[Source]: ...
+    ) -> ProviderRetrieval: ...
 
 
 class BriefSynthesizer(Protocol):
@@ -72,7 +102,7 @@ class UnavailableProduckAdapter:
         max_results_per_question: int,
         max_total_results: int,
         max_schema_corrections_per_call: int,
-    ) -> list[Source]:
+    ) -> ProviderRetrieval:
         del request, plan, max_results_per_question, max_total_results, max_schema_corrections_per_call
         raise ProviderNotConfigured(
             "Produck research is unavailable until the hosted MCP tool names, "

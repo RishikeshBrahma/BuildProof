@@ -28,10 +28,10 @@ async def create_research_brief(
 
     try:
         return await orchestrator.run(payload)
-    except ProviderNotConfigured:
+    except ProviderNotConfigured as exc:
         unavailable = ProviderUnavailable(
             message="Research is currently unavailable.",
-            detail="The hosted Produck research routes are not verified or configured.",
+            detail=exc.detail,
         )
         return JSONResponse(status_code=503, content=unavailable.model_dump())
     except ResearchPipelineError as exc:

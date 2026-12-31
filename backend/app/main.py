@@ -8,9 +8,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from .api.v1.research import router as research_router
 from .core.config import Settings, get_settings
 from .research import (
+    DirectResearchProvider,
     FreeModelBriefSynthesizer,
     ResearchOrchestrator,
-    UnavailableProduckAdapter,
 )
 from .research.local_embeddings import LocalSentenceTransformer
 
@@ -22,7 +22,10 @@ def create_app(
 ) -> FastAPI:
     config = settings or get_settings()
     app = FastAPI(title=config.app_name, version="0.1.0")
-    research_provider = UnavailableProduckAdapter()
+    research_provider = DirectResearchProvider(
+        config.exa_api_key,
+        config.openalex_api_key,
+    )
     brief_synthesizer = FreeModelBriefSynthesizer(
         config.freemodel_in_api_key,
         model=config.freemodel_model,

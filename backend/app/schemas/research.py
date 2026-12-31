@@ -87,6 +87,7 @@ class Source(BaseModel):
     provider: str
     source_type: str | None = None
     date: str | None = None
+    doi: str | None = None
     passage: str
 
 

@@ -1,19 +1,19 @@
 # BuildProof system design
 
-**Status:** planning baseline, version 0.1  
-**Current phase:** product/system design and scaffold  
-**Implementation status:** no app feature code or live provider calls yet
+**Status:** implementation baseline, version 0.2
+**Current phase:** Phase 5 direct research-provider integration
+**Implementation status:** React workbench and bounded FastAPI pipeline are implemented; direct Exa/OpenAlex calls and FreeModel synthesis are the active runtime path. Hosted Produck router access remains unverified and unused.
 
 ## 1. Design decisions
 
 1. The product focuses on a single recurring decision class: choosing a feasible AI approach for a student prototype under stated constraints.
 2. Use one bounded agent flow. Do not add a multi-agent swarm.
-3. The backend calls Produck's hosted MCP router. Route IDs and schemas are discovered at runtime or through an explicit route-validation step; do not hardcode undocumented routes.
-4. Exa, OpenAlex, and Wikipedia are candidate sources, selected conditionally. The agent can skip a provider that is irrelevant to the question.
+3. The backend calls the official Exa and OpenAlex APIs directly with server-side provider credentials. The hosted Produck MCP router remains a separate, unverified integration and is not used by the current runtime.
+4. Exa and OpenAlex are the active research providers. Wikipedia remains an optional background source and is not called by the current pipeline.
 5. RAG grounds each claim in source passages and metadata. Source results may be abstracts/snippets rather than full documents; label the material actually returned.
 6. The MVP has no user accounts or database. Research runs are ephemeral on the server; saved briefs live in browser `localStorage`.
 7. Build the UI as a Vite static app for Vercel. The research backend is a separate FastAPI service unless Vercel runtime and execution limits are explicitly validated later.
-8. Use FreeModel only for one bounded synthesis request over retrieved evidence, through the official OpenAI Python SDK at `https://freemodel.in/v1`. `FREEMODEL_IN_API_KEY` stays server-side; `FREEMODEL_MODEL` defaults to the verified free-plan ID `glm-5.3-flash`. Produck remains responsible for research/search and remains unavailable pending route validation.
+8. Use FreeModel only for one bounded synthesis request over retrieved evidence, through the official OpenAI Python SDK at `https://freemodel.in/v1`. `FREEMODEL_IN_API_KEY` stays server-side; `FREEMODEL_MODEL` defaults to the verified free-plan ID `glm-5.3-flash`.
 
 ## 2. Runtime architecture
 
@@ -26,8 +26,7 @@ flowchart TD
     USER[Browser user] --> UI[React and TypeScript UI]
     UI --> API[FastAPI research API]
     API --> AGENT[Single bounded research agent]
-    AGENT --> MCP[Hosted Produck MCP router]
-    MCP --> PROVIDERS[Exa, OpenAlex, Wikipedia routes]
+    AGENT --> PROVIDERS[Direct Exa and OpenAlex APIs]
     AGENT --> EVIDENCE[Per-run evidence index]
     EVIDENCE --> AGENT
     AGENT --> SYNTHESIS[FreeModel: one bounded synthesis request]
@@ -37,21 +36,21 @@ flowchart TD
   end
 ```
 
-The local plugin and hosted router are separate. The local plugin supports Codex workflow discovery/capture/checks. The backend's MCP connection supports BuildProof research at runtime.
+The local Produck plugin supports Codex workflow discovery/capture/checks. The backend currently uses the direct provider APIs; the hosted router remains a separate, unverified option and is not called by BuildProof.
 
 ## 3. Agent flow
 
 1. **Validate intake:** require a decision question; accept unknown optional constraints.
 2. **Frame the decision:** classify as compare/choose/explain and derive a small set of subquestions from goal, data, hardware, budget, and deadline.
-3. **Plan sources:** select source categories based on the subquestions. Use Produck route search to inspect suitable route schemas. Treat Wikipedia as background context.
-4. **Call routes:** use the hosted router's execute capability for selected routes. Bound provider calls and retries. Avoid unbounded agent loops.
+3. **Plan sources:** create one concise search query from the decision. Treat returned abstracts and web highlights as partial evidence; the current pipeline does not call Wikipedia.
+4. **Call providers:** make at most one Exa `lite` request and one OpenAlex works request per run, with small result caps, finite timeouts, and no automatic retries.
 5. **Normalize evidence:** convert provider responses into source records and passages. Deduplicate where possible; preserve provider, URL, title, date, and material type when returned.
 6. **Retrieve evidence:** retrieve passages separately for each subquestion and for a counterargument query. Use metadata filters for source type/provider/date when available.
 7. **Draft the brief:** use one FreeModel request over the budgeted evidence to return a recommendation, alternatives, trade-offs, uncertainty, and one practical experiment. All planning, retrieval, and claim checks remain deterministic and local.
 8. **Evidence check:** verify that cited IDs exist and that each central claim is linked to evidence. If coverage is insufficient or sources conflict, label the gap instead of manufacturing certainty.
 9. **Return a trace:** show the stages and provider/route details in an optional expandable UI panel.
 
-For research-route errors, the agent may make one schema-informed correction/retry when safe and supported by the verified router contract. This does not apply to synthesis: the FreeModel adapter has zero SDK retries, repair calls, or fallback models. Authentication failures, inaccessible content, and exhausted provider limits should be surfaced as limitations. The app does not bypass them.
+For direct research-provider errors, return a safe error or a partial-evidence response if another provider returned usable evidence. No automatic provider retries are made. The FreeModel adapter has zero SDK retries, repair calls, or fallback models. Authentication failures, inaccessible content, and exhausted provider limits should be surfaced as limitations. The app does not bypass them.
 
 ## 4. Frontend and backend boundary
 
@@ -65,7 +64,7 @@ For research-route errors, the agent may make one schema-informed correction/ret
 ### Backend
 
 - Python + FastAPI + Pydantic.
-- Owns agent orchestration, Produck MCP connection, model calls, normalization, retrieval, evidence verification, and request limits.
+- Owns agent orchestration, direct Exa/OpenAlex requests, FreeModel calls, normalization, retrieval, evidence verification, and request limits.
 - Reads secrets from server environment only.
 - Does not persist user profiles or research reports in the MVP.
 
@@ -73,7 +72,7 @@ For research-route errors, the agent may make one schema-informed correction/ret
 
 `POST /api/v1/research`
 
-This is BuildProof's proposed FastAPI contract. It is not a Produck provider route schema. Route IDs, provider auth, limits, and source response shapes remain subject to `docs/route-validation.md`.
+This is BuildProof's FastAPI contract, independent of the hosted Produck router. Direct-provider auth and request shapes are recorded in `docs/route-validation.md`.
 
 Request fields:
 - `question: string`
@@ -85,13 +84,13 @@ Response fields:
 - `recommended_option: { name, reason }`
 - `alternatives: [{ name, benefits, tradeoffs }]`
 - `claims: [{ text, stance: "support" | "challenge" | "context", evidence_ids, uncertainty }]`
-- `sources: [{ id, title, url, provider, source_type?, date?, passage }]` (`source_type` and `date` may be absent when a verified provider response does not include them)
+- `sources: [{ id, title, url, provider, source_type?, date?, doi?, passage }]` (`source_type`, `date`, and `doi` may be absent when a provider does not return them)
 - `first_experiment: { steps, expected_signal }`
 - `trace: [{ stage, provider?, route_id?, status, note }]` (`provider` and `route_id` must come from the actual backend call trace)
 
-The FreeModel synthesis stage sets `provider` to `FreeModel` and leaves `route_id` absent. Its `note` records the configured model, selected passage count, UTF-8 input bytes, and response-reported input/output token counts. Missing usage is explicitly `not reported`; counts are not billing estimates. This uses the existing trace shape without changing the frontend contract. Error responses have no successful trace: HTTP 503 retains `provider_not_configured` while Produck is unavailable; synthesis errors use `provider_auth_failed`, `provider_quota_exceeded`, `provider_timeout`, `provider_failed`, or `invalid_provider_response`, with no raw provider body.
+Provider traces identify direct Exa/OpenAlex calls and show request status and result count; `route_id` remains absent because no Produck route was called. OpenAlex DOI, year, landing URL, and reconstructed abstract are retained when returned. Abstract and web-highlight material is labeled partial, not full text. The FreeModel synthesis trace records the configured model, selected passage count, UTF-8 input bytes, and response-reported input/output token counts. Missing usage is explicitly `not reported`; counts are not billing estimates. When neither research credential is configured, HTTP 503 retains `provider_not_configured`; provider and synthesis errors use the existing sanitized failure codes without raw provider bodies.
 
-For an empty, insufficient, or conflicting evidence set, return the evidence limitations and source records actually available. The frontend can render limited-evidence and conflicting-evidence states from those records without a confidence percentage. Their exact response fields remain open until validated against real provider output. Demo fixtures and traces must remain labeled separately from responses returned by this endpoint.
+For an empty, insufficient, or conflicting evidence set, return the evidence limitations and source records actually available. The frontend renders limited-evidence and conflicting-evidence states from the returned trace and claims without a confidence percentage. Demo fixtures and traces remain labeled separately from responses returned by this endpoint.
 
 ## 5. RAG and feature engineering
 
@@ -134,7 +133,7 @@ The free model selection is verified against [FreeModel's catalogue](https://fre
 
 - Route not found: return a clear coverage limitation.
 - Provider auth missing: report the provider connection requirement; do not expose secrets.
-- Research-route timeout/rate limit: bounded retry only when permitted by the verified contract. Synthesis timeout/rate limit: return a safe error without retrying. FreeModel HTTP 402 is also an exhausted-allowance error.
+- Research-provider timeout/rate limit: return a safe error or partial-evidence response if the other provider returned usable evidence; do not retry. Synthesis timeout/rate limit: return a safe error without retrying. FreeModel HTTP 402 is also an exhausted-allowance error.
 - Empty or conflicting evidence: show “limited” or “mixed” evidence, with relevant sources.
 - Oversized input: validate and ask for a shorter question/context.
 - Do not log API keys or full sensitive user input. The MVP should send only the minimum query/context needed to the chosen research providers.
@@ -143,14 +142,14 @@ The free model selection is verified against [FreeModel's catalogue](https://fre
 ## 7. Deployment boundary
 
 - Deploy the Vite frontend as a static Vercel project.
-- Keep the FastAPI service and its `PRODUCK_API_KEY`/model credentials server-side. Choose a backend host after checking long-running request limits and CORS needs.
+- Keep the FastAPI service and its Exa, OpenAlex, and FreeModel credentials server-side. `PRODUCK_API_KEY` remains separate and unused by the current backend. Choose a backend host after checking long-running request limits and CORS needs.
 - `VITE_API_BASE_URL` is a public URL, not a secret.
-- Revisit a single-origin Vercel deployment only after proving its runtime can support the MCP/LLM request duration and transport needed by the agent.
+- Revisit a single-origin Vercel deployment only after proving its runtime can support provider and model request durations.
 
-## 8. Open decisions before live backend work
+## 8. Remaining decisions
 
-- Exact Produck route IDs, schemas, authentication requirements, limits, and response fields for Exa/OpenAlex/Wikipedia.
-- Whether route outputs include enough passage text, or only metadata/abstracts/snippets.
-- FreeModel account verification, active free allowance, and future model availability; the default model and per-request limits above are selected, but no connectivity request has been made.
+- Hosted Produck router endpoint, transport, authentication, tool names, schemas, limits, and billing if a future version replaces direct provider calls. The router remains unverified and is not used by this backend.
+- Account-specific provider limits and allowances; provider documentation does not confirm the configured accounts' remaining usage.
+- Whether to add Wikipedia as a separate background provider.
 - Backend hosting and request/progress transport.
 - How source quality and recommendation confidence should be represented without misleading numeric precision.

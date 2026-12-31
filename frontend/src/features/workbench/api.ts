@@ -70,7 +70,7 @@ function errorFromResponse(payload: unknown, status: number) {
   if (isProviderNotConfigured(payload)) {
     return new ResearchApiError(
       'provider_not_configured',
-      'Live research is waiting on Produck router setup. Your request was not run as research, and no demo brief was substituted.',
+      'Live research is unavailable because no research provider is configured. No demo brief was substituted.',
     )
   }
   if (isProviderFailure(payload)) {
@@ -113,7 +113,8 @@ function isResearchResponse(value: unknown): value is ResearchResponse {
   if (!Array.isArray(value.sources) || !value.sources.every(source =>
     isRecord(source) && isText(source.id) && isText(source.title) && isHttpUrl(source.url) && isText(source.provider) &&
     isText(source.passage) && (source.source_type === undefined || source.source_type === null || isText(source.source_type)) &&
-    (source.date === undefined || source.date === null || isText(source.date)))) return false
+    (source.date === undefined || source.date === null || isText(source.date)) &&
+    (source.doi === undefined || source.doi === null || isText(source.doi)))) return false
   const experiment = value.first_experiment
   if (!isRecord(experiment) || !isTextArray(experiment.steps) || experiment.steps.length === 0 || !isText(experiment.expected_signal)) return false
   return Array.isArray(value.trace) && value.trace.every(item =>

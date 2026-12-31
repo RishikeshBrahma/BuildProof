@@ -22,7 +22,8 @@ function isSavedBrief(value: unknown): value is SavedBrief {
     hasText(recommended_option, 'name', 'reason', 'tradeoffs') &&
     Array.isArray(alternatives) && alternatives.every(a => hasText(a, 'name', 'benefits', 'tradeoffs')) &&
     Array.isArray(evidence) && evidence.every(e =>
-      isRecord(e) && (e.stance === 'Supports' || e.stance === 'Challenges') && hasText(e, 'title', 'passage')) &&
+      isRecord(e) && (e.stance === 'Supports' || e.stance === 'Challenges') && hasText(e, 'title', 'passage') &&
+      (e.source === undefined || (isRecord(e.source) && hasText(e.source, 'name', 'url')))) &&
     typeof uncertainty === 'string' &&
     isRecord(first_experiment) && hasText(first_experiment, 'expected_signal') &&
     Array.isArray(first_experiment.steps) && first_experiment.steps.every(step => typeof step === 'string')

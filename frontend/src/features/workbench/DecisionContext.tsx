@@ -131,9 +131,9 @@ export function DecisionSummary({ input, demo, onEdit, onReset }: SummaryProps) 
       </dl>
       <div className="context-panel__footer">
         <button type="button" className="button button--secondary" onClick={onEdit}>
-          {demo ? 'Back to my inputs' : 'Edit inputs'}
+          {demo ? 'Back to my inputs' : 'Edit question and constraints'}
         </button>
-        {!demo && <button type="button" className="text-action" onClick={onReset}>New decision</button>}
+        <button type="button" className="text-action" onClick={onReset}>Start new decision</button>
       </div>
     </Panel>
   )

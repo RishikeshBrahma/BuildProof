@@ -11,14 +11,22 @@ export type DecisionInput = {
   constraints: Constraints
 }
 
-// Sample notes have no URL, provider or citation. Keep them distinct from retrieved sources.
+// Sample notes stay distinct from retrieved sources. A real source link is optional and
+// must come from a verified source record; demo fixtures intentionally omit it.
+export type DemoEvidenceNote = {
+  stance: 'Supports' | 'Challenges'
+  title: string
+  passage: string
+  source?: { name: string; url: string }
+}
+
 export type DemoBrief = {
   brief_id: string
   title: string
   input: DecisionInput
   recommended_option: { name: string; reason: string; tradeoffs: string }
   alternatives: { name: string; benefits: string; tradeoffs: string }[]
-  evidence: { stance: 'Supports' | 'Challenges'; title: string; passage: string }[]
+  evidence: DemoEvidenceNote[]
   uncertainty: string
   first_experiment: { steps: string[]; expected_signal: string }
 }

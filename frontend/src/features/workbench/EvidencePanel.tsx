@@ -8,10 +8,13 @@ export function EvidencePanel({ brief }: { brief?: DemoBrief }) {
     return (
       <Panel id="evidence" title="Illustrative evidence" eyebrow="02 / The evidence space"
         accessory={<Badge tone="amber">Demo data</Badge>} className="evidence-panel">
-        <p className="panel-caption">These hypothetical examples show both sides of the recommendation. No documents or external sources were retrieved.</p>
+        <div className="evidence-coverage" role="note">
+          <Badge tone="amber" icon="warning">Partial illustrative sample</Badge>
+          <p>These hypothetical notes show selected considerations only. No source records were retrieved, so this is not research evidence.</p>
+        </div>
         {brief.evidence.map(note => (
           <details className="evidence-card" key={note.title}>
-            <summary>
+            <summary aria-label={`Open illustrative note: ${note.title}`}>
               {note.stance === 'Supports'
                 ? <Badge tone="lime" icon="plus">Supports</Badge>
                 : <Badge tone="coral" icon="challenge">Challenges</Badge>}
@@ -19,6 +22,9 @@ export function EvidencePanel({ brief }: { brief?: DemoBrief }) {
             </summary>
             <p>{note.passage}</p>
             <span className="subtle-note">Demo data · Illustrative assumption</span>
+            {note.source && isOpenableSource(note.source.url)
+              ? <a className="source-link" href={note.source.url} target="_blank" rel="noreferrer">Open source: {note.source.name}</a>
+              : <p className="source-unavailable">No external source link is available for this demo note.</p>}
           </details>
         ))}
       </Panel>
@@ -46,4 +52,13 @@ export function EvidencePanel({ brief }: { brief?: DemoBrief }) {
       </div>
     </Panel>
   )
+}
+
+function isOpenableSource(value: string) {
+  try {
+    const url = new URL(value)
+    return url.protocol === 'https:' || url.protocol === 'http:'
+  } catch {
+    return false
+  }
 }

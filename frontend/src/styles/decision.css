@@ -135,10 +135,15 @@
 .uncertainty { background: var(--color-amber-soft); }
 .uncertainty h3 { color: var(--color-amber); }
 .save-area { margin-top: auto; }
-.save-area button { width: 100%; }
+.brief-actions { display: flex; gap: var(--space-2); }
+.brief-actions .button { flex: 1; }
 .save-area p { text-align: center; }
 .save-area .icon { margin-right: var(--space-1); }
 .save-area a { color: var(--color-cyan); }
+.evidence-coverage { display: grid; gap: var(--space-2); }
+.evidence-coverage > .badge { justify-self: start; }
+.evidence-coverage p, .source-unavailable { color: var(--color-muted); font-size: var(--text-label); line-height: 1.65; }
+.source-link { display: inline-flex; min-height: 44px; align-items: center; color: var(--color-cyan); font-size: var(--text-label); text-decoration: underline; text-underline-offset: 3px; }
 .signal-note { margin-top: var(--space-5); }
 .run-trace { border-top: 1px solid var(--color-border-strong); }
 .run-trace ol { padding-left: var(--space-5); margin-top: var(--space-3); }
@@ -189,4 +194,5 @@
   .context-panel .constraints .constraint-grid { grid-template-columns: minmax(0, 1fr); }
   .saved-actions { gap: var(--space-2); }
   .workbench .button { padding-inline: var(--space-3); }
+  .brief-actions { flex-direction: column; }
 }

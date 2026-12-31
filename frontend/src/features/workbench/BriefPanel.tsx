@@ -52,7 +52,34 @@ type BriefProps = {
 }
 
 export function BriefPanel({ brief, saved, onSave, error }: BriefProps) {
+  const [copyState, setCopyState] = useState<{ briefId: string; status: 'copied' | 'failed' } | null>(null)
   const recommendation = brief.recommended_option
+  const copyStatus = copyState?.briefId === brief.brief_id ? copyState.status : null
+
+  async function copyBrief() {
+    const text = [
+      `BuildProof illustrative demo brief: ${brief.title}`,
+      `Decision: ${brief.input.question}`,
+      `Recommendation: ${recommendation.name}`,
+      recommendation.reason,
+      `Trade-off: ${recommendation.tradeoffs}`,
+      'Alternatives:',
+      ...brief.alternatives.flatMap(option => [`- ${option.name}: ${option.benefits}`, `  Trade-off: ${option.tradeoffs}`]),
+      `Uncertainty: ${brief.uncertainty}`,
+      `First experiment: ${brief.first_experiment.steps.join(' ')}`,
+      `Expected signal: ${brief.first_experiment.expected_signal}`,
+      'Evidence notes are illustrative only. No external sources were retrieved.',
+    ].join('\n')
+
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable')
+      await navigator.clipboard.writeText(text)
+      setCopyState({ briefId: brief.brief_id, status: 'copied' })
+    } catch {
+      setCopyState({ briefId: brief.brief_id, status: 'failed' })
+    }
+  }
+
   return (
     <Panel id="decision-brief" title="Demo recommendation" eyebrow="03 / The decision brief"
       accessory={<Badge tone="amber">Illustrative demo data</Badge>} className="brief-panel">
@@ -76,16 +103,23 @@ export function BriefPanel({ brief, saved, onSave, error }: BriefProps) {
         <p>{brief.uncertainty}</p>
       </div>
       <div className="save-area">
-        {!saved && (
-          <button type="button" className="button button--primary" onClick={onSave}>
-            <Icon name="bookmark" />Save brief
+        <div className="brief-actions">
+          {!saved && (
+            <button type="button" className="button button--primary" onClick={onSave}>
+              <Icon name="bookmark" />Save brief
+            </button>
+          )}
+          <button type="button" className="button button--secondary" onClick={copyBrief}>
+            <Icon name="copy" />Copy brief
           </button>
-        )}
+        </div>
         <p role="status">
           {saved
             ? <><Icon name="check" />Saved in this browser · <a href="#saved-briefs">View saved briefs</a></>
-            : 'Only the example is saved in this browser.'}
+            : 'Save an illustrative copy in this browser.'}
         </p>
+        {copyStatus === 'copied' && <p role="status">Demo brief copied to the clipboard.</p>}
+        {copyStatus === 'failed' && <p className="inline-error" role="alert">Could not copy the brief. Check browser clipboard permissions.</p>}
         {error && <p className="inline-error" role="alert">{error}</p>}
       </div>
     </Panel>

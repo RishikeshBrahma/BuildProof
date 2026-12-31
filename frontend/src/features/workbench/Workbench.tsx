@@ -76,7 +76,7 @@ export function Workbench() {
             onReset={() => { setDraft(emptyDraft); edit() }} />
         )}
         {brief
-          ? <BriefPanel brief={brief} saved={library.entries.some(item => item.brief.brief_id === brief.brief_id)}
+          ? <BriefPanel key={`brief-${brief.brief_id}`} brief={brief} saved={library.entries.some(item => item.brief.brief_id === brief.brief_id)}
               onSave={() => library.save(brief)} error={library.saveError} />
           : <DemoPicker primary={view.step === 'review'} disabled={view.step === 'progress'} onOpen={openDemo} />}
         <EvidencePanel key={brief?.brief_id} brief={brief} />

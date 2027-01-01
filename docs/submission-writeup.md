@@ -39,7 +39,7 @@ For a fresh frontend checkout, run `npm ci` in `frontend` before starting Vite. 
 
 ## Limitations
 
-Research passages can be web highlights, abstracts, or metadata. BuildProof does not promise full-text access or a definitive answer. Provider failures may leave partial evidence or block a run. Usage and provider access depend on the configured accounts. The hosted Produck router, its route schemas, limits, and billing remain unverified. Optional Supabase Auth and user-owned cloud findings require project configuration and SQL setup; guest demo/local-save behavior remains available without an account. BuildProof has no team collaboration.
+Research passages can be web highlights, abstracts, or metadata. BuildProof does not promise full-text access or a definitive answer. Provider failures may leave partial evidence or block a run. Usage and provider access depend on the configured accounts. The hosted Produck router, its route schemas, limits, and billing remain unverified. Supabase email/password sign-in is required to open the workbench; user-owned cloud findings also require project configuration and SQL setup. Demo and browser-local save flows remain separate from cloud history and are available after sign-in. BuildProof has no team collaboration.
 
 ## Verification
 

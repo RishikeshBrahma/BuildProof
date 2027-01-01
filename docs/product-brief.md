@@ -33,7 +33,7 @@ Expected output: one best-fit option, up to two alternatives, supporting and cha
 - Research using provider APIs discovered through Produck.
 - Evidence cards with source links and available metadata.
 - A small validation experiment tied to the user's constraints.
-- Guest use, browser-local demo saves, account sign-up/sign-in, and explicit user-owned cloud saves for completed live briefs.
+- Required account sign-up/sign-in, demo use and browser-local demo saves after authentication, and explicit user-owned cloud saves for completed live briefs.
 
 ## Out of scope for MVP
 

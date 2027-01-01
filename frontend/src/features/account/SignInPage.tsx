@@ -15,7 +15,8 @@ export function SignInPage() {
   const emailInput = useRef<HTMLInputElement>(null)
   const passwordInput = useRef<HTMLInputElement>(null)
   const creating = mode === 'sign-up'
-  const configMissing = account.status === 'missing-config' || account.status === 'invalid-config'
+  const configMissing = account.status === 'missing-config'
+  const configInvalid = account.status === 'invalid-config'
 
   function changeMode(next: typeof mode) {
     if (next === mode) return
@@ -64,16 +65,17 @@ export function SignInPage() {
     <section className="sign-in-page" aria-labelledby="sign-in-title">
       <AccountArtwork />
       <div className="sign-in-sheet">
-        <a className="sign-in-back" href="#workbench">← Back to workbench</a>
         <p className="eyebrow">Your research archive</p>
         <h1 id="sign-in-title" tabIndex={-1}>{creating ? 'Create account' : 'Sign in'}</h1>
-        <p className="sign-in-intro">Save live research to My Findings and return to the evidence behind each decision.</p>
+        <p className="sign-in-intro">Sign in to frame a decision, review research, and return to the evidence behind each finding.</p>
 
         {configMissing && <p role="status" className="inline-error">
-          Account storage is unavailable. Check the Supabase project URL and publishable key in <code>frontend/.env.local</code>.
+          BuildProof needs Supabase configuration before the workspace can open. Add the missing settings below to <code>frontend/.env.local</code>, then restart Vite:
         </p>}
-        {account.status === 'loading' && <p role="status" className="account-status">Restoring your session…</p>}
-        {account.status === 'signed-in' && <p role="status" className="account-status">Opening your workspace…</p>}
+        {configMissing && <ul className="setup-settings">{account.missingSettings.map(setting => <li key={setting}><code>{setting}=</code></li>)}</ul>}
+        {configInvalid && <p role="alert" className="inline-error">
+          Supabase configuration is invalid. Check that <code>VITE_SUPABASE_URL</code> is a project URL and <code>VITE_SUPABASE_PUBLISHABLE_KEY</code> is a publishable or legacy anon key in <code>frontend/.env.local</code>.
+        </p>}
         {account.status === 'signed-out' && <>
           <div className="account-switch" role="group" aria-label="Account action">
             <button type="button" className={!creating ? 'is-current' : ''} aria-pressed={!creating} disabled={busy}
@@ -115,7 +117,6 @@ export function SignInPage() {
             </button>
           </form>
         </>}
-        <a className="sign-in-guest" href="#workbench">Continue as a guest</a>
       </div>
     </section>
   )

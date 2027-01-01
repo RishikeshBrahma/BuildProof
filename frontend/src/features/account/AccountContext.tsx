@@ -67,20 +67,33 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     sessionError,
     async signIn(email, password) {
       if (!supabaseClient) throw new Error('Account storage is not configured for this app.')
-      const { error } = await supabaseClient.auth.signInWithPassword({ email, password })
-      if (error) throw new Error(friendlyAuthError(error))
+      const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password })
+      if (error) throw accountAuthError(error, setStatus, setUser)
+      if (data.user) {
+        setSessionError('')
+        setUser(data.user)
+        setStatus('signed-in')
+      }
     },
     async signUp(email, password) {
       if (!supabaseClient) throw new Error('Account storage is not configured for this app.')
       const emailRedirectTo = new URL(window.location.pathname, window.location.origin).href
       const { data, error } = await supabaseClient.auth.signUp({ email, password, options: { emailRedirectTo } })
-      if (error) throw new Error(friendlyAuthError(error))
+      if (error) throw accountAuthError(error, setStatus, setUser)
+      if (data.user && data.session) {
+        setSessionError('')
+        setUser(data.user)
+        setStatus('signed-in')
+      }
       return Boolean(data.session)
     },
     async signOut() {
       if (!supabaseClient) return
       const { error } = await supabaseClient.auth.signOut()
       if (error) throw new Error(friendlyAuthError(error))
+      setSessionError('')
+      setUser(null)
+      setStatus('signed-out')
     },
   }), [sessionError, status, user])
 
@@ -96,5 +109,14 @@ export function useAccount() {
 function friendlyAuthError(error: Error) {
   const message = error.message.trim().slice(0, 180)
   return message || 'Supabase Auth could not complete that request.'
+}
+
+function accountAuthError(error: Error, setStatus: (status: AccountStatus) => void, setUser: (user: User | null) => void) {
+  if (/invalid api key|no api key found/i.test(error.message)) {
+    setUser(null)
+    setStatus('invalid-config')
+    return new Error('Supabase rejected the configured project URL or publishable key. Check frontend/.env.local.')
+  }
+  return new Error(friendlyAuthError(error))
 }
 

@@ -6,7 +6,7 @@ BuildProof is a research decision agent for student AI project teams. It helps a
 
 This package is a planning and scaffold checkpoint. It contains the initial structure and design documents. It does not contain the React app, backend implementation, live Produck calls, or credentials.
 
-The workbench remains guest-first: demo use and browser-local demo saves do not require an account. Optional Supabase email/password Auth supports explicit cloud saving of completed live findings. The FastAPI research contract and provider credentials remain server-side; demo saves stay in browser `localStorage`.
+Supabase email/password authentication is required to open the workbench, including demo use and browser-local demo saves. Signed-in users can explicitly save completed live findings to their RLS-protected Supabase history. The FastAPI research contract and provider credentials remain server-side; demo saves stay in browser `localStorage`.
 
 ## Read in this order
 
@@ -25,7 +25,7 @@ The Figma SVG reference is preserved under `design/reference/`. Use it for visua
 - One bounded research agent, not a multi-agent swarm.
 - Hosted Produck MCP for runtime route discovery and API execution, after route details and auth are verified.
 - Exa, OpenAlex, and Wikipedia are candidate source services; exact route IDs and returned content are not yet verified.
-- Optional single-user Supabase Auth and RLS-protected cloud findings; team workspaces and collaboration remain out of scope.
+- Required single-user Supabase Auth for the workbench, plus RLS-protected cloud findings; team workspaces and collaboration remain out of scope.
 
 See `AGENTS.md` for instructions Codex should follow when implementation begins.
 

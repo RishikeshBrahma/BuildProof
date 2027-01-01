@@ -220,7 +220,7 @@ export function Workbench({ onModeChange }: { onModeChange: (mode: WorkbenchMode
       {view.step === 'edit' && <DemoPicker disabled={requestState.status === 'submitting'} onOpen={openDemo} />}
       <SavedBriefs entries={library.entries} message={library.notice || library.warning}
         error={library.deleteError} onOpen={openDemo} onRemove={library.remove} />
-      <AccountPanel key={accountId ?? 'guest'} refreshToken={historyRefreshToken} onOpen={openFinding} onDelete={clearDeletedFinding} />
+      <AccountPanel key={accountId ?? 'signed-out'} refreshToken={historyRefreshToken} onOpen={openFinding} onDelete={clearDeletedFinding} />
       <footer className="workbench-footer"><span>Made for student AI teams.</span><span className="mono">CONSTRAINTS FIRST. EVIDENCE ALWAYS.<span className="footer-cross" aria-hidden="true">+</span></span></footer>
     </div>
   )

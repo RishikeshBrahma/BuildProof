@@ -8,7 +8,7 @@ Read `README.md` and the relevant files under `docs/` before implementing. The c
 
 - BuildProof helps student AI teams make one constrained technical approach decision at a time.
 - Keep the first vertical focused on student AI prototypes and constraints: goal, data, hardware, budget, and deadline.
-- Keep guest demos and browser-local demo saves usable without an account. Optional Supabase email/password Auth and explicit user-owned cloud findings are in scope; do not add team workspaces, public profiles, or broad document crawling.
+- Require Supabase email/password authentication before exposing the workbench, including demo briefs and browser-local saves. Keep explicit cloud findings scoped to the signed-in user through RLS; do not add team workspaces, public profiles, or broad document crawling.
 - Do not make unsupported research claims. Show source identity, date/type when available, disagreement, and missing evidence.
 - Do not treat Wikipedia as decisive evidence.
 

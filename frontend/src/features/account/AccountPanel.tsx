@@ -52,7 +52,7 @@ export function AccountPanel({ refreshToken, onOpen, onDelete }: Props) {
     setFormMessage('')
     try {
       await account.signOut()
-      setFormMessage('Signed out. Guest demos and browser-local saves are still available.')
+      setFormMessage('Returning to sign in…')
     } catch (error) {
       setFormError(error instanceof Error ? error.message : 'Could not sign out.')
     } finally {
@@ -106,7 +106,7 @@ export function AccountPanel({ refreshToken, onOpen, onDelete }: Props) {
       </p>}
 
       {account.status === 'signed-out' && <>
-        <p className="panel-caption">Sign in to save completed research to your account. Guest demo briefs and browser-local saves remain available without an account.</p>
+        <p className="panel-caption">Sign in to open the workbench and save completed research to your account.</p>
         {account.sessionError && <p role="alert" className="inline-error"><Icon name="warning" />{account.sessionError}</p>}
         <a className="button button--primary" href="#sign-in/my-findings">Sign in <Icon name="arrow" /></a>
         {formMessage && <p role="status" className="account-status">{formMessage}</p>}

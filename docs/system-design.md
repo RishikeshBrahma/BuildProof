@@ -11,7 +11,7 @@
 3. The backend calls the official Exa and OpenAlex APIs directly with server-side provider credentials. The hosted Produck MCP router remains a separate, unverified integration and is not used by the current runtime.
 4. Exa and OpenAlex are the active research providers. Wikipedia remains an optional background source and is not called by the current pipeline.
 5. RAG grounds each claim in source passages and metadata. Source results may be abstracts/snippets rather than full documents; label the material actually returned.
-6. Guest use remains available. Optional Supabase Auth and a single RLS-protected `research_runs` table store only live findings the signed-in user explicitly saves. Demo saves remain in browser `localStorage`; research runs remain ephemeral unless explicitly saved.
+6. Supabase email/password Auth is required before the frontend mounts the workbench. After sign-in, demo saves remain in browser `localStorage`; a single RLS-protected `research_runs` table stores only live findings the signed-in user explicitly saves. Research runs remain ephemeral unless explicitly saved.
 7. Build the UI as a Vite static app for Vercel. The research backend is a separate FastAPI service unless Vercel runtime and execution limits are explicitly validated later.
 8. Use FreeModel only for one bounded synthesis request over retrieved evidence, through the official OpenAI Python SDK at `https://freemodel.in/v1`. `FREEMODEL_IN_API_KEY` stays server-side; `FREEMODEL_MODEL` defaults to the verified free-plan ID `glm-5.3-flash`.
 
@@ -69,13 +69,14 @@ For direct research-provider errors, return a safe error or a partial-evidence r
 - Reads secrets from server environment only.
 - Does not persist research reports by default; a signed-in user may explicitly save the returned response through the separate Supabase client flow.
 
-### Optional Supabase account storage
+### Supabase sign-in gate and account storage
 
 - Supabase Auth provides email/password sign-up, sign-in, sign-out, and session restoration.
+- The frontend shows a session-restoration state and mounts no workbench content or protected navigation until Supabase confirms a session. Signed-out protected hash routes redirect to `#sign-in`; there is no guest bypass.
 - `public.research_runs` stores the submitted question, its constraints, and the displayed API result including evidence and trace. The browser never writes provider keys or raw provider credentials.
 - A save is initiated only by the user from a completed live result. Demo briefs continue to use their existing browser-local save flow.
 - The client filters by the current user, and RLS independently scopes select/insert/update/delete to `(select auth.uid()) = user_id`. Inserts set `user_id` explicitly; updates have a matching `WITH CHECK`, and column grants exclude `user_id` from updates.
-- If the frontend Supabase URL or publishable key is absent, account storage is clearly reported as unconfigured and guest/local demo use continues.
+- If the frontend Supabase URL or publishable key is absent or invalid, the app remains gated at a clear setup message.
 - See [`../supabase/setup_research_runs.sql`](../supabase/setup_research_runs.sql) and the [frontend setup guide](../frontend/README.md#supabase-account-storage). The SQL is a manual setup script because the Supabase CLI was unavailable; it has not been applied to a hosted project.
 
 ### Proposed API contract

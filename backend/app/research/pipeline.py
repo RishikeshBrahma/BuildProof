@@ -40,7 +40,7 @@ class ResearchOrchestrator:
         synthesizer: BriefSynthesizer,
         *,
         provider_timeout_seconds: float = 15.0,
-        synthesis_timeout_seconds: float = 35.0,
+        synthesis_timeout_seconds: float = 55.0,
         max_total_results: int = MAX_TOTAL_PROVIDER_RESULTS,
         max_results_per_question: int = MAX_RESULTS_PER_QUESTION,
         semantic_similarity: SemanticSimilarity | None = None,

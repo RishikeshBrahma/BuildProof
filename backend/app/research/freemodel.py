@@ -43,7 +43,7 @@ def _status_error(status: int) -> SynthesisError:
             "provider_quota_exceeded", "FreeModel's token allowance or rate limit is unavailable. No retry was made."
         )
     if status in (408, 504):
-        return SynthesisError("provider_timeout", "FreeModel synthesis timed out. No retry was made.")
+        return SynthesisError("provider_timeout", "FreeModel reported an upstream timeout. No retry was made.")
     return SynthesisError("provider_failed", "FreeModel could not complete synthesis. No retry was made.")
 
 
@@ -53,7 +53,7 @@ class FreeModelBriefSynthesizer:
         api_key: SecretStr | None,
         *,
         model: str = DEFAULT_FREEMODEL_MODEL,
-        timeout_seconds: float = 30.0,
+        timeout_seconds: float = 50.0,
     ) -> None:
         self._api_key = api_key
         self._model = model.strip() or DEFAULT_FREEMODEL_MODEL
@@ -105,7 +105,9 @@ class FreeModelBriefSynthesizer:
                     stream=False,
                 )
         except APITimeoutError:
-            raise SynthesisError("provider_timeout", "FreeModel synthesis timed out. No retry was made.") from None
+            raise SynthesisError(
+                "provider_timeout", "BuildProof stopped waiting for FreeModel synthesis. No retry was made."
+            ) from None
         except APIStatusError as exc:
             raise _status_error(exc.status_code) from None
         except APIConnectionError:

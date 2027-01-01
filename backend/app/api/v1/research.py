@@ -1,5 +1,7 @@
 """Research API endpoint."""
 
+import logging
+
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
@@ -12,6 +14,7 @@ from ...schemas import (
 )
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
 @router.post(
@@ -39,5 +42,7 @@ async def create_research_brief(
             "provider_auth_failed",
             "provider_quota_exceeded",
         } else 502
+        # Pipeline messages are static diagnostics. Never log payloads or exception details.
+        logger.warning("Research failed [%s]: %s", exc.code, exc.message)
         failure = ProviderFailure(code=exc.code, message=exc.message)
         return JSONResponse(status_code=status_code, content=failure.model_dump())

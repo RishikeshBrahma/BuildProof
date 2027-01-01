@@ -24,7 +24,7 @@ export class ResearchApiError extends Error {
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim() ||
   (import.meta.env.DEV ? 'http://127.0.0.1:8000' : window.location.origin)
-const requestTimeoutMs = 60_000
+const requestTimeoutMs = 105_000
 
 export async function createResearchBrief(request: ResearchRequest): Promise<ResearchResponse> {
   const base = parseApiBaseUrl(apiBaseUrl)
@@ -117,7 +117,7 @@ function errorFromResponse(payload: unknown, status: number) {
   }
   if (isProviderFailure(payload)) {
     if (payload.code === 'provider_timeout') {
-      return new ResearchApiError('timeout', `The research provider timed out (HTTP ${status}).`)
+      return new ResearchApiError('timeout', `${payload.message} (HTTP ${status})`)
     }
     if (payload.code === 'invalid_provider_response') {
       return new ResearchApiError('invalid_response', `The research provider returned an invalid response (HTTP ${status}).`)

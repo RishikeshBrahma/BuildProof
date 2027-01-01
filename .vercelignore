@@ -1,16 +1,18 @@
 /*
-!/vercel.json
-!/frontend/
-!/backend/
+!vercel.json
+!frontend
+!frontend/**
+!backend
+!backend/**
 
 **/.env
 **/.env.*
 **/.npmrc
-**/.venv/
-**/.vercel/
-**/node_modules/
-**/dist/
-**/__pycache__/
-**/.*cache/
+**/.venv
+**/.vercel
+**/node_modules
+**/dist
+**/__pycache__
+**/.*cache
 **/*.log
 /backend/tests/

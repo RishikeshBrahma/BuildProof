@@ -1,0 +1,16 @@
+/*
+!/vercel.json
+!/frontend/
+!/backend/
+
+**/.env
+**/.env.*
+**/.npmrc
+**/.venv/
+**/.vercel/
+**/node_modules/
+**/dist/
+**/__pycache__/
+**/.*cache/
+**/*.log
+/backend/tests/

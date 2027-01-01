@@ -1,0 +1,6 @@
+# Dependencies imported by the FastAPI service on Vercel.
+fastapi>=0.170.8,<0.171.0
+pydantic>=2.14.4,<3.0.0
+pydantic-settings>=2.16.4,<3.0.0
+httpx>=0.29.0,<0.30.0
+openai>=3.77.0,<4.0.0

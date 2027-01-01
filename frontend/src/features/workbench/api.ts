@@ -22,7 +22,8 @@ export class ResearchApiError extends Error {
   }
 }
 
-const apiBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim() || 'http://127.0.0.1:8000'
+const apiBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim() ||
+  (import.meta.env.DEV ? 'http://127.0.0.1:8000' : window.location.origin)
 const requestTimeoutMs = 60_000
 
 export async function createResearchBrief(request: ResearchRequest): Promise<ResearchResponse> {
